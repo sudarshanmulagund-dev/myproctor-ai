@@ -1,0 +1,416 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}Preview Shortlist Upload{% endblock %}
+
+{% block admin_content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+
+        <h2 class="mb-1">
+            <i class="bi bi-eye text-info me-2"></i>
+            Preview Shortlist Upload
+        </h2>
+
+        <p class="text-muted mb-0">
+            {{ branch }} - {{ preview_data|length }} students to shortlist
+        </p>
+
+    </div>
+
+    <a href="{{ url_for('admin.shortlist') if session.get('shortlist_from_main') else url_for('admin.shortlist_branch', branch=branch) }}" class="btn btn-outline-light">
+        <i class="bi bi-arrow-left me-1"></i>
+        Cancel
+    </a>
+
+</div>
+
+
+<!-- BRANCH FOLDERS -->
+
+{% if branch_semester_groups %}
+
+<div id="branchList">
+
+{% for branch, semesters in branch_semester_groups.items() %}
+
+{% if semesters %}
+
+<div class="branch-folder mb-4">
+
+    <div class="branch-header" onclick="toggleBranch('{{ branch|replace(' ', '_') }}')">
+
+        <div class="d-flex align-items-center">
+            <div class="branch-icon me-3">
+                <i class="bi bi-folder-fill"></i>
+            </div>
+            <div>
+                <div class="branch-name">{{ branch }}</div>
+                <div class="branch-count">
+                    {{ semesters|length }} Semester{% if semesters|length != 1 %}s{% endif %}, {{ semesters|sum(attribute='length') }} Student{% if semesters|sum(attribute='length') != 1 %}s{% endif %}
+                </div>
+            </div>
+        </div>
+        <i class="bi bi-chevron-down branch-chevron" id="chevron-{{ branch|replace(' ', '_') }}"></i>
+
+    </div>
+
+    <div class="semester-list" id="branch-{{ branch|replace(' ', '_') }}">
+
+    {% for semester, students in semesters.items() %}
+
+    <div class="semester-folder">
+
+        <div class="semester-header" onclick="toggleSemester('{{ branch|replace(' ', '_') }}_{{ semester|replace(' ', '_') }}')">
+
+            <div class="d-flex align-items-center">
+                <div class="semester-icon me-3">
+                    <i class="bi bi-folder2-open"></i>
+                </div>
+                <div>
+                    <div class="semester-name">{{ semester }}</div>
+                    <div class="semester-count">
+                        {{ students|length }} Student{% if students|length != 1 %}s{% endif %}
+                    </div>
+                </div>
+            </div>
+            <i class="bi bi-chevron-down semester-chevron" id="chevron-{{ branch|replace(' ', '_') }}_{{ semester|replace(' ', '_') }}"></i>
+
+        </div>
+
+        <div class="student-list" id="semester-{{ branch|replace(' ', '_') }}_{{ semester|replace(' ', '_') }}">
+
+        {% for student in students %}
+
+        <div class="student-item">
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <div class="d-flex align-items-center">
+
+                    <div class="student-icon me-3">
+                        <i class="bi bi-person-fill"></i>
+                    </div>
+
+                    <div>
+
+                        <div class="student-usn">
+                            {{ student.usn }}
+                        </div>
+
+                        <div class="student-name">
+                            {{ student.student_name }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="text-end">
+
+                    <span class="badge text-bg-warning mb-1">
+                        {{ student.reason }}
+                    </span>
+
+                    <div class="small-muted mt-1">
+                        {{ student.name }}
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+        </div>
+
+    </div>
+
+    {% endfor %}
+
+    </div>
+
+</div>
+
+{% endif %}
+
+{% endfor %}
+
+</div>
+
+{% endif %}
+
+
+<!-- INVALID STUDENTS -->
+
+{% set invalid_students = preview_data|rejectattr('student_exists')|list %}
+
+{% if invalid_students %}
+
+<div class="panel mt-4">
+
+    <h6 class="section-title mb-3">
+        <i class="bi bi-exclamation-triangle text-danger me-2"></i>Invalid Students (Will be skipped)
+    </h6>
+
+    <div class="table-responsive">
+
+        <table class="table align-middle">
+
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>USN</th>
+                    <th>Name (File)</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+            {% for item in invalid_students %}
+
+            <tr>
+
+                <td>{{ loop.index }}</td>
+
+                <td><strong>{{ item.usn }}</strong></td>
+
+                <td>{{ item.name }}</td>
+
+                <td>
+                    <span class="badge text-bg-warning">
+                        {{ item.reason }}
+                    </span>
+                </td>
+
+                <td>
+                    <span class="badge text-bg-danger">
+                        <i class="bi bi-x-circle me-1"></i>{{ item.student_name }}
+                    </span>
+                </td>
+
+            </tr>
+
+            {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endif %}
+
+
+<!-- CONFIRM BUTTONS -->
+
+<div class="panel mt-4">
+
+    <div class="d-flex gap-3">
+
+        <form method="post" action="{{ url_for('admin.shortlist_confirm_upload') }}" class="flex-grow-1">
+
+            <button type="submit" class="btn btn-success w-100">
+                <i class="bi bi-check-lg me-1"></i>
+                Confirm & Shortlist {{ preview_data|selectattr('student_exists')|list|length }} Students
+            </button>
+
+        </form>
+
+        <a href="{{ url_for('admin.shortlist') if session.get('shortlist_from_main') else url_for('admin.shortlist_branch', branch=branch) }}" class="btn btn-outline-light">
+            <i class="bi bi-x-lg me-1"></i>
+            Cancel
+        </a>
+
+    </div>
+
+    <div class="mt-2 small text-muted">
+        <i class="bi bi-info-circle me-1"></i>
+        Only valid students will be shortlisted. Invalid students will be skipped.
+    </div>
+
+</div>
+
+
+<style>
+
+.branch-folder {
+    border-radius: 12px;
+    background: rgba(30, 45, 70, 0.9);
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    overflow: hidden;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.branch-header {
+    padding: 16px 20px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.1));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.branch-header:hover {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(139, 92, 246, 0.2));
+}
+
+.branch-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(99, 102, 241, 0.2);
+    color: #818cf8;
+    font-size: 18px;
+}
+
+.branch-name {
+    font-weight: 600;
+    font-size: 15px;
+    color: #ffffff;
+}
+
+.branch-count {
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+.branch-chevron {
+    transition: 0.3s;
+    color: rgba(255,255,255,0.4);
+}
+
+.semester-list {
+    padding: 10px 20px;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.semester-folder {
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background: rgba(40, 55, 80, 0.8);
+    border: 1px solid rgba(255,255,255,0.05);
+}
+
+.semester-header {
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.semester-header:hover {
+    background: rgba(60, 75, 100, 0.8);
+}
+
+.semester-icon {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(139, 92, 246, 0.2);
+    color: #a78bfa;
+    font-size: 14px;
+}
+
+.semester-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+.semester-count {
+    color: rgba(255,255,255,0.5);
+    font-size: 11px;
+    margin-top: 2px;
+}
+
+.semester-chevron {
+    transition: 0.3s;
+    color: rgba(255,255,255,0.4);
+}
+
+.student-list {
+    padding: 8px 16px 12px;
+}
+
+.student-item {
+    padding: 12px;
+    border-radius: 8px;
+    background: rgba(30, 45, 70, 0.6);
+    border: 1px solid rgba(255,255,255,0.05);
+    margin-bottom: 8px;
+}
+
+.student-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+    font-size: 16px;
+}
+
+.student-usn {
+    font-weight: 700;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+.student-name {
+    margin-top: 2px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 13px;
+}
+
+</style>
+
+
+<script>
+
+function toggleBranch(branchId) {
+    const list = document.getElementById('branch-' + branchId);
+    const chevron = document.getElementById('chevron-' + branchId);
+    
+    if (list.style.display === 'none') {
+        list.style.display = 'block';
+        chevron.classList.remove('bi-chevron-right');
+        chevron.classList.add('bi-chevron-down');
+    } else {
+        list.style.display = 'none';
+        chevron.classList.remove('bi-chevron-down');
+        chevron.classList.add('bi-chevron-right');
+    }
+}
+
+function toggleSemester(semesterId) {
+    const list = document.getElementById('semester-' + semesterId);
+    const chevron = document.getElementById('chevron-' + semesterId);
+    
+    if (list.style.display === 'none') {
+        list.style.display = 'block';
+        chevron.classList.remove('bi-chevron-right');
+        chevron.classList.add('bi-chevron-down');
+    } else {
+        list.style.display = 'none';
+        chevron.classList.remove('bi-chevron-down');
+        chevron.classList.add('bi-chevron-right');
+    }
+}
+
+</script>
+
+{% endblock %}

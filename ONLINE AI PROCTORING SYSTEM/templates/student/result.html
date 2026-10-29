@@ -1,0 +1,98 @@
+{% extends "student/base.html" %}
+{% block student_title %}Result{% endblock %}
+
+{% block student_content %}
+<div class="panel mb-4" id="resultCard">
+  <div class="text-center mb-4">
+    <div class="big-check d-inline-flex mx-auto mb-2"
+         style="background:{{ 'rgba(34,197,94,.15)' if attempt.passed else 'rgba(239,68,68,.15)' }};color:{{ '#22c55e' if attempt.passed else '#ef4444' }}">
+      <i class="bi {{ 'bi-check2-circle' if attempt.passed else 'bi-x-circle' }}"></i>
+    </div>
+    <h3>{{ "Congratulations, you passed!" if attempt.passed else "Better luck next time." }}</h3>
+    <p class="small-muted mb-0">{{ exam.title }} &bull; {{ attempt.submitted_at.strftime("%d %b %Y %H:%M") if attempt.submitted_at }}</p>
+  </div>
+
+  <div class="row g-3 text-center">
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="value">{{ attempt.score }}</div>
+        <div class="label">Score</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="value">{{ "%.1f"|format(attempt.percentage) }}%</div>
+        <div class="label">Percentage</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="value">{{ "PASS" if attempt.passed else "FAIL" }}</div>
+        <div class="label">Result</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card">
+        <div class="value" style="color:{{ 'var(--success)' if attempt.behaviour_status=='Good' else ('var(--warning)' if attempt.behaviour_status=='Warning' else 'var(--danger)') }}">
+          {{ attempt.behaviour_status }}
+        </div>
+        <div class="label">Behaviour</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mt-1">
+    <div class="col-md-6">
+      <div class="d-flex justify-content-between p-3 rounded-3" style="background:#0f172a;">
+        <span class="small-muted">Cheating Score</span>
+        <strong>{{ attempt.cheating_score }} / 100</strong>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="d-flex justify-content-between p-3 rounded-3" style="background:#0f172a;">
+        <span class="small-muted">Exam Status</span>
+        <strong>{{ attempt.status|title }}</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 mt-4">
+    <a class="btn btn-primary" href="{{ url_for('student.result_pdf', attempt_id=attempt.id) }}">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Download PDF Report
+    </a>
+    <a class="btn btn-outline-light" href="{{ url_for('student.result_excel', attempt_id=attempt.id) }}">
+      <i class="bi bi-file-earmark-excel me-1"></i>Excel Report
+    </a>
+    <a class="btn btn-outline-light" href="{{ url_for('student.behaviour', attempt_id=attempt.id) }}">
+      <i class="bi bi-activity me-1"></i>View Behaviour Report
+    </a>
+  </div>
+</div>
+
+{% if violations %}
+<div class="panel">
+  <h5 class="section-title mb-3"><i class="bi bi-exclamation-triangle me-2 text-danger"></i>Suspicious Activity Report</h5>
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>#</th><th>Date / Time</th><th>Activity</th><th>Severity</th><th>Weight</th></tr></thead>
+      <tbody>
+        {% for v in violations %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ v.timestamp.strftime("%Y-%m-%d %H:%M") if v.timestamp }}</td>
+          <td>{{ v.message }}</td>
+          <td><span class="badge {{ 'text-bg-danger' if v.severity=='critical' else 'text-bg-warning' }}">{{ v.severity }}</span></td>
+          <td>{{ v.weight }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="panel text-center">
+  <i class="bi bi-shield-check text-success" style="font-size:2rem;"></i>
+  <p class="small-muted mb-0 mt-2">No suspicious activity was recorded during this exam.</p>
+</div>
+{% endif %}
+{% endblock %}

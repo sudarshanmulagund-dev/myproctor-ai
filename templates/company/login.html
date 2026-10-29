@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Company Login{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-5">
+      <div class="panel">
+        <div class="text-center mb-4">
+          <div class="logo mx-auto mb-3" style="width:60px;height:60px;font-size:24px;">AI</div>
+          <h3>Company Login</h3>
+          <p class="small-muted">Access your company dashboard</p>
+        </div>
+        
+        <form method="POST">
+          <div class="mb-3">
+            <label class="form-label">Email Address</label>
+            <input type="email" class="form-control" name="email" required>
+          </div>
+          
+          <div class="mb-3">
+            <label class="form-label">Password</label>
+            <input type="password" class="form-control" name="password" required>
+          </div>
+          
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-box-arrow-in-right me-1"></i>Login
+          </button>
+        </form>
+        
+        <div class="text-center mt-4">
+          <p class="small-muted mb-0">Not registered? <a href="{{ url_for('auth.company_register') }}">Register here</a></p>
+          <p class="small-muted mt-2"><a href="{{ url_for('auth.student_login') }}">Student Login</a> | <a href="{{ url_for('auth.admin_login') }}">Admin Login</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "student/base.html" %}
+{% block student_title %}Failed Exams{% endblock %}
+
+{% block student_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+  <div>
+    <h3 class="mb-0">Failed Exams</h3>
+    <p class="small-muted mb-0">Exams you did not pass - review and improve</p>
+  </div>
+  <a class="btn btn-outline-light" href="{{ url_for('student.dashboard') }}">
+    <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+  </a>
+</div>
+
+{% if attempts %}
+<div class="panel">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Exam Title</th>
+          <th>Date</th>
+          <th>Score</th>
+          <th>Percentage</th>
+          <th>Behaviour</th>
+          <th>Cheating Score</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for attempt in attempts %}
+        <tr>
+          <td>{{ attempt.exam.title if attempt.exam else '-' }}</td>
+          <td>{{ attempt.started_at.strftime("%Y-%m-%d %H:%M:%S") if attempt.started_at }}</td>
+          <td>{{ attempt.score }}</td>
+          <td>{{ "%.1f"|format(attempt.percentage) }}%</td>
+          <td>
+            <span class="badge {{ 'text-bg-success' if attempt.behaviour_status=='Good' else ('text-bg-warning' if attempt.behaviour_status=='Warning' else 'text-bg-danger') }}">
+              {{ attempt.behaviour_status }}
+            </span>
+          </td>
+          <td>{{ attempt.cheating_score }} / 100</td>
+          <td>
+            <span class="badge {{ 'text-bg-success' if attempt.status=='completed' else 'text-bg-danger' }}">
+              {{ attempt.status|title }}
+            </span>
+          </td>
+          <td>
+            <a class="btn btn-sm btn-outline-light" href="{{ url_for('student.result', attempt_id=attempt.id) }}">
+              <i class="bi bi-eye"></i> View Result
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="panel text-center">
+  <i class="bi bi-check-circle text-success" style="font-size:3rem;"></i>
+  <p class="small-muted mb-0 mt-3">No failed exams. Keep up the good work!</p>
+</div>
+{% endif %}
+{% endblock %}

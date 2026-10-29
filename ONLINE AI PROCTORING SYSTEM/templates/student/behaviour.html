@@ -1,0 +1,68 @@
+{% extends "student/base.html" %}
+{% block student_title %}Behaviour Report{% endblock %}
+
+{% block student_content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-activity me-2 text-primary"></i>Summary</h5>
+      <div class="mb-3">
+        <div class="small-muted">Exam</div>
+        <div class="fw-semibold">{{ exam.title }}</div>
+      </div>
+      <div class="mb-3">
+        <div class="small-muted">Behaviour Status</div>
+        <span class="badge {{ 'text-bg-success' if attempt.behaviour_status=='Good' else ('text-bg-warning' if attempt.behaviour_status=='Warning' else 'text-bg-danger') }}">
+          {{ attempt.behaviour_status }}
+        </span>
+      </div>
+      <div class="mb-3">
+        <div class="small-muted">Cheating Score</div>
+        <div class="fw-semibold">{{ attempt.cheating_score }} / 100</div>
+      </div>
+      <div class="mb-3">
+        <div class="small-muted">Violations</div>
+        <div class="fw-semibold">{{ violations|length }}</div>
+      </div>
+      <div class="progress mb-3" style="height:12px;">
+        <div class="progress-bar {{ 'bg-danger' if attempt.cheating_score>=60 else ('bg-warning' if attempt.cheating_score>=30 else 'bg-success') }}"
+             style="width:{{ attempt.cheating_score }}%"></div>
+      </div>
+      <a class="btn btn-primary w-100" href="{{ url_for('student.result_pdf', attempt_id=attempt.id) }}">
+        <i class="bi bi-file-earmark-pdf me-1"></i>Download Report
+      </a>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-list-check me-2 text-primary"></i>Full Violation Log</h5>
+      {% if violations %}
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead><tr><th>#</th><th>Date / Time</th><th>Activity</th><th>Severity</th><th>Weight</th></tr></thead>
+          <tbody>
+            {% for v in violations %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>{{ v.timestamp.strftime("%Y-%m-%d %H:%M:%S") if v.timestamp }}</td>
+              <td>{{ v.message }}</td>
+              <td>
+                <span class="badge {{ 'text-bg-danger' if v.severity=='critical' else 'text-bg-warning' }}">{{ v.severity }}</span>
+              </td>
+              <td>{{ v.weight }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-4">
+        <i class="bi bi-shield-check text-success" style="font-size:2.2rem;"></i>
+        <p class="small-muted mb-0">Excellent! No suspicious activity was detected.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

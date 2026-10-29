@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Admin Login | AI Proctoring System{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="brand">
+      <div class="logo"><i class="bi bi-shield-lock"></i></div>
+      <div>
+        <h1>AI Proctoring System</h1>
+        <div class="badge">Administrator Login</div>
+      </div>
+    </div>
+    <p class="subtitle">Restricted area. Authorised staff only.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="post" id="adminLoginForm">
+      <div class="mb-3">
+        <label class="form-label">Username</label>
+        <input type="text" class="form-control" name="username" required placeholder="admin" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Password</label>
+        <input type="password" class="form-control" name="password" required placeholder="••••••••" />
+      </div>
+      <button class="btn btn-primary w-100" type="submit"><i class="bi bi-shield-lock me-1"></i> Admin Login</button>
+    </form>
+
+    <div class="auth-footer">
+      <div class="mb-2">
+        <a href="{{ url_for('auth.forgot_password') }}" class="text-decoration-none">Forgot Password?</a>
+      </div>
+      Default demo credentials: <code>admin / admin123</code><br />
+      <a href="{{ url_for('auth.home') }}">Back to home</a>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('adminLoginForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const form = this;
+  fetch(form.action, {
+    method: 'POST',
+    body: new FormData(form)
+  }).then(response => response.text()).then(html => {
+    if (html.includes('alert-danger')) {
+      document.open();
+      document.write(html);
+      document.close();
+    } else {
+      showSuccessModal('Login Successful!', 'Welcome Administrator. Redirecting to dashboard...', '/admin/dashboard');
+    }
+  });
+});
+</script>
+{% endblock %}

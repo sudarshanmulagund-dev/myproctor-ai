@@ -1,0 +1,515 @@
+{% extends "admin/base.html" %}
+
+{% block admin_title %}
+{{ student.full_name }} - Activity
+{% endblock %}
+
+{% block admin_content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+        <h4 class="mb-1">
+            <i class="bi bi-person-fill text-primary me-2"></i>
+            {{ student.full_name }}
+        </h4>
+
+        <div class="small-muted">
+            Student ID: {{ student.student_id }}
+        </div>
+    </div>
+
+    <a href="{{ url_for('admin.logs') }}"
+       class="btn btn-outline-light btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>
+        Back to Activity Logs
+    </a>
+
+</div>
+
+
+<!-- STUDENT SUMMARY -->
+
+<div class="panel mb-4">
+
+    <h5 class="mb-3">
+        <i class="bi bi-bar-chart-fill text-info me-2"></i>
+        Student Analytics
+    </h5>
+
+    <div class="row g-3">
+
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="small-muted">Total Exams</div>
+                <h3>{{ exam_groups|length }}</h3>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="stat-card">
+
+                <div class="small-muted">
+                    Total Activities
+                </div>
+
+                <h3>
+                    {% set total_activities = 0 %}
+
+                    {% for exam_group in exam_groups %}
+                        {% set total_activities =
+                            total_activities + exam_group.violations|length %}
+                    {% endfor %}
+
+                    {{ total_activities }}
+                </h3>
+
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="stat-card">
+
+                <div class="small-muted">
+                    Student ID
+                </div>
+
+                <h3>
+                    {{ student.student_id }}
+                </h3>
+
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="stat-card">
+
+                <div class="small-muted">
+                    Department
+                </div>
+
+                <h3>
+                    {{ student.department }}
+                </h3>
+
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- EXAMS -->
+
+{% if exam_groups %}
+
+{% for exam_group in exam_groups %}
+
+<div class="panel mb-4">
+
+    <!-- EXAM HEADER -->
+
+    <div class="d-flex justify-content-between align-items-center">
+
+        <div>
+
+            <h5 class="mb-1">
+                <i class="bi bi-folder-fill text-warning me-2"></i>
+                {{ exam_group.exam.title }}
+            </h5>
+
+            <div class="text-info small mb-1" style="font-weight: 600;"><i class="bi bi-journal-bookmark me-1"></i>Subject: {{ exam_group.exam.subject or 'General' }}</div>
+
+            <div class="small-muted">
+
+                {{ exam_group.violations|length }}
+                suspicious activit{% if exam_group.violations|length == 1 %}y{% else %}ies{% endif %}
+
+            </div>
+
+        </div>
+
+        <span class="badge
+            {% if exam_group.violations|length >= 10 %}
+                text-bg-danger
+            {% elif exam_group.violations|length >= 5 %}
+                text-bg-warning
+            {% else %}
+                text-bg-success
+            {% endif %}">
+
+            {{ exam_group.violations|length }} Activities
+
+        </span>
+
+    </div>
+
+
+    <hr>
+
+
+    <!-- EXAM ANALYTICS -->
+
+    <h6 class="mb-3">
+        <i class="bi bi-graph-up text-info me-2"></i>
+        Analytics Dashboard
+    </h6>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+
+            <div class="stat-card">
+
+                <div class="small-muted">
+                    Total Activities
+                </div>
+
+                <h3>
+                    {{ exam_group.violations|length }}
+                </h3>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-3">
+
+            <div class="stat-card">
+
+                <div class="small-muted">
+                    Warnings
+                </div>
+
+                <h3>
+                    {{
+                        exam_group.violations
+                        |selectattr('severity', 'equalto', 'warning')
+                        |list
+                        |length
+                    }}
+                </h3>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-3">
+
+            <div class="stat-card">
+
+                <div class="small-muted">
+                    Critical
+                </div>
+
+                <h3>
+                    {{
+                        exam_group.violations
+                        |selectattr('severity', 'equalto', 'critical')
+                        |list
+                        |length
+                    }}
+                </h3>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-3">
+
+            <div class="stat-card">
+
+                <div class="small-muted">
+                    Attempts
+                </div>
+
+                <h3>
+                    {{ exam_group.attempts|length }}
+                </h3>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ATTEMPT INFORMATION -->
+
+    <h6 class="mb-3">
+        <i class="bi bi-file-earmark-text text-primary me-2"></i>
+        Exam Attempt Details
+    </h6>
+
+    {% for attempt in exam_group.attempts %}
+
+    <div class="attempt-card mb-3">
+
+        <div class="row g-3">
+
+            <div class="col-md-3">
+
+                <div class="small-muted">
+                    Score
+                </div>
+
+                <strong>
+                    {{ attempt.score }}
+                </strong>
+
+            </div>
+
+
+            <div class="col-md-3">
+
+                <div class="small-muted">
+                    Percentage
+                </div>
+
+                <strong>
+                    {{ "%.2f"|format(attempt.percentage or 0) }}%
+                </strong>
+
+            </div>
+
+
+            <div class="col-md-3">
+
+                <div class="small-muted">
+                    Cheating Score
+                </div>
+
+                <strong>
+                    {{ attempt.cheating_score or 0 }}
+                </strong>
+
+            </div>
+
+
+            <div class="col-md-3">
+
+                <div class="small-muted">
+                    Behaviour
+                </div>
+
+                <span class="badge
+                    {% if attempt.behaviour_status == 'Cancelled' %}
+                        text-bg-danger
+                    {% elif attempt.behaviour_status == 'Warning' %}
+                        text-bg-warning
+                    {% else %}
+                        text-bg-success
+                    {% endif %}">
+
+                    {{ attempt.behaviour_status }}
+
+                </span>
+
+            </div>
+
+
+            <div class="col-md-3">
+
+                <div class="small-muted">
+                    Warnings
+                </div>
+
+                <strong>
+                    {{ attempt.warnings or 0 }}
+                </strong>
+
+            </div>
+
+
+            <div class="col-md-3">
+
+                <div class="small-muted">
+                    Gaze Bad Count
+                </div>
+
+                <strong>
+                    {{ attempt.gaze_bad_count or 0 }}
+                </strong>
+
+            </div>
+
+
+            <div class="col-md-3">
+
+                <div class="small-muted">
+                    Status
+                </div>
+
+                <strong>
+                    {{ attempt.status }}
+                </strong>
+
+            </div>
+
+
+            <div class="col-md-3">
+
+                <a href="{{ url_for('admin.report_pdf',
+                                   attempt_id=attempt.id) }}"
+                   class="btn btn-outline-light btn-sm">
+
+                    <i class="bi bi-file-earmark-pdf me-1"></i>
+                    PDF Report
+
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    {% endfor %}
+
+
+    <!-- ALL ACTIVITIES -->
+
+    <h6 class="mb-3">
+        <i class="bi bi-list-ul text-warning me-2"></i>
+        All Activities
+    </h6>
+
+    {% if exam_group.violations %}
+
+    <div class="table-responsive">
+
+        <table class="table align-middle">
+
+            <thead>
+
+                <tr>
+                    <th>#</th>
+                    <th>Date / Time</th>
+                    <th>Activity</th>
+                    <th>Type</th>
+                    <th>Severity</th>
+                    <th>Weight</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+            {% for v in exam_group.violations %}
+
+            <tr>
+
+                <td>
+                    {{ loop.index }}
+                </td>
+
+                <td>
+                    {{ v.timestamp.strftime("%Y-%m-%d %H:%M:%S")
+                       if v.timestamp else "-" }}
+                </td>
+
+                <td>
+                    {{ v.message }}
+                </td>
+
+                <td>
+                    {{ v.violation_type }}
+                </td>
+
+                <td>
+
+                    <span class="badge
+                        {% if v.severity == 'critical' %}
+                            text-bg-danger
+                        {% else %}
+                            text-bg-warning
+                        {% endif %}">
+
+                        {{ v.severity }}
+
+                    </span>
+
+                </td>
+
+                <td>
+                    {{ v.weight }}
+                </td>
+
+            </tr>
+
+            {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    {% else %}
+
+    <div class="text-muted-2">
+        No suspicious activities recorded for this exam.
+    </div>
+
+    {% endif %}
+
+</div>
+
+{% endfor %}
+
+{% else %}
+
+<div class="panel text-center p-5">
+
+    <i class="bi bi-folder-x fs-1 text-muted"></i>
+
+    <h5 class="mt-3">
+        No exam attempts found for this student.
+    </h5>
+
+</div>
+
+{% endif %}
+
+
+<style>
+
+.stat-card {
+
+    padding: 18px;
+
+    border-radius: 10px;
+
+    background: rgba(255,255,255,0.04);
+
+    border: 1px solid rgba(255,255,255,0.07);
+
+}
+
+.stat-card h3 {
+
+    margin: 6px 0 0;
+
+    font-size: 20px;
+
+}
+
+.attempt-card {
+
+    padding: 16px;
+
+    border-radius: 10px;
+
+    background: rgba(255,255,255,0.03);
+
+    border: 1px solid rgba(255,255,255,0.07);
+
+}
+
+</style>
+
+{% endblock %}

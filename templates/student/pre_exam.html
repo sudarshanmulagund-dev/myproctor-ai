@@ -1,0 +1,238 @@
+{% extends "student/base.html" %}
+{% block student_title %}Exam Instructions{% endblock %}
+
+{% block student_content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-rules me-2 text-primary"></i>Pre-Exam Rules &amp; Instructions</h5>
+      <p class="small-muted">
+        Exam: <strong>{{ exam.title }}</strong> &bull; {{ exam.course }} /
+        {{ exam.semester }} &bull; <strong>{{ exam.total_questions }}</strong>
+        questions &bull; <strong>{{ exam.duration_minutes }}</strong> minutes
+      </p>
+      <ul class="list-unstyled small-muted">
+        <li class="mb-2"><i class="bi bi-1-circle me-2 text-primary"></i>Keep your face visible throughout the examination.</li>
+        <li class="mb-2"><i class="bi bi-2-circle me-2 text-primary"></i>Only one student should be present in front of the camera.</li>
+        <li class="mb-2"><i class="bi bi-3-circle me-2 text-primary"></i>Do not switch tabs or open other applications.</li>
+        <li class="mb-2"><i class="bi bi-4-circle me-2 text-primary"></i>Do not exit fullscreen mode.</li>
+        <li class="mb-2"><i class="bi bi-5-circle me-2 text-primary"></i>Do not look away from the screen frequently.</li>
+        <li class="mb-2"><i class="bi bi-6-circle me-2 text-primary"></i>Do not talk during the examination.</li>
+        <li class="mb-2"><i class="bi bi-7-circle me-2 text-primary"></i>Do not use mobile phones or study materials.</li>
+        <li class="mb-2"><i class="bi bi-8-circle me-2 text-primary"></i>Any suspicious activity may lead to warnings or exam cancellation.</li>
+      </ul>
+      <div class="alert alert-warning small mb-0 mt-2">
+        <strong>Strict Proctoring Policy:</strong>
+        <br />• Max 5 attempts of looking outside the screen.
+        <br />• Max 2 attempts of minimizing the browser window or switching tabs.
+        <br />• Max 2 attempts of phone detection.
+        <br />Exceeding these limits will automatically cancel and submit your exam.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-pc-display me-2 text-primary"></i>System Checks</h5>
+      <div id="checks"></div>
+      <hr class="border-secondary" />
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="agreeRules" disabled />
+        <label class="form-check-label text-muted-2" for="agreeRules">
+          I have read and agree to the exam rules.
+        </label>
+      </div>
+      <button class="btn btn-primary w-100" id="startBtn" disabled>
+        <i class="bi bi-play-fill me-1"></i>Start Exam
+      </button>
+
+      <!-- Tab warning — only shown when extra tabs are detected -->
+      <div id="tabWarning" class="alert mt-3 mb-0 p-3" style="display:none;
+           background:linear-gradient(135deg,#7c2d12,#991b1b);
+           border:1px solid #ef4444; border-radius:10px; color:#fff;">
+        <div class="d-flex align-items-start gap-2">
+          <i class="bi bi-exclamation-triangle-fill fs-5 mt-1" style="color:#fca5a5;"></i>
+          <div>
+            <strong style="color:#fca5a5;">⚠️ Close Other Tabs First</strong>
+            <div class="small mt-1">
+              You have <strong id="tabCount">other tabs</strong> open in this browser.
+              Please close them. The exam will start automatically once all other tabs are closed.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var checksBox = document.getElementById("checks");
+  var agree     = document.getElementById("agreeRules");
+  var startBtn  = document.getElementById("startBtn");
+  var examId    = {{ exam.id }};
+  var running   = false;
+
+  var status = { camera: false, mic: false, internet: false };
+
+  // ── Tab counter using BroadcastChannel ──────────────────────────────────
+  // Each tab announces itself; we count unique tab IDs seen recently.
+  var MY_TAB_ID   = Math.random().toString(36).slice(2);
+  var activeTabs  = {};          // id -> lastSeen timestamp
+  var TAB_TIMEOUT = 3000;        // ms before a tab is considered gone
+  var tabChannel  = null;
+  var tabWarningEl = null;
+
+  function getOtherTabCount() {
+    var now = Date.now();
+    var count = 0;
+    Object.keys(activeTabs).forEach(function (id) {
+      if (id !== MY_TAB_ID && now - activeTabs[id] < TAB_TIMEOUT) count++;
+    });
+    return count;
+  }
+
+  function setupTabDetection() {
+    if (!window.BroadcastChannel) return;   // unsupported browser — skip
+    tabChannel = new BroadcastChannel("exam_tab_sync");
+
+    // Announce myself immediately and every second
+    function announce() {
+      try { tabChannel.postMessage({ type: "ping", id: MY_TAB_ID }); } catch(e){}
+    }
+    announce();
+    setInterval(announce, 1000);
+
+    tabChannel.onmessage = function (evt) {
+      if (!evt.data || evt.data.type !== "ping") return;
+      activeTabs[evt.data.id] = Date.now();
+      updateTabWarning();
+    };
+
+    // Periodically prune dead tabs and update UI
+    setInterval(function () {
+      updateTabWarning();
+    }, 1000);
+  }
+
+  function updateTabWarning() {
+    var others = getOtherTabCount();
+
+    if (!tabWarningEl) {
+      tabWarningEl = document.getElementById("tabWarning");
+    }
+    if (!tabWarningEl) return;
+
+    if (others > 0) {
+      // Show warning — block start button
+      tabWarningEl.style.display = "block";
+      tabWarningEl.querySelector("#tabCount").textContent =
+        others + " other tab" + (others > 1 ? "s" : "");
+      startBtn.disabled = true;
+      agree.disabled    = true;
+    } else {
+      // All clear — hide warning, re-enable if checks pass
+      tabWarningEl.style.display = "none";
+      render();
+
+      // ── AUTO-START: if agree already checked & system OK → start automatically
+      if (agree.checked && status.camera && status.internet && !running) {
+        doStartExam();
+      }
+    }
+  }
+
+  // ── System checks render ────────────────────────────────────────────────
+  function render() {
+    var rows = [
+      ["camera",   "Webcam Permission",    status.camera],
+      ["mic",      "Microphone Permission", status.mic],
+      ["internet", "Internet Connection",   status.internet],
+    ];
+    checksBox.innerHTML = rows.map(function (r) {
+      var icon  = r[2] ? "check-circle-fill rule-check-ok" : "circle rule-check-fail";
+      var state = r[2] ? "Ready" : "Pending";
+      return '<div class="d-flex justify-content-between align-items-center py-1 border-bottom">' +
+        '<span class="small"><i class="bi bi-' + icon + ' me-2"></i>' + r[1] + '</span>' +
+        '<span class="small text-muted-2">' + state + '</span></div>';
+    }).join("");
+
+    var reqOk   = status.camera && status.internet;
+    var tabsOk  = getOtherTabCount() === 0;
+    var canStart = reqOk && tabsOk && agree.checked && !running;
+    startBtn.disabled = !canStart;
+    agree.disabled    = !reqOk;
+  }
+
+  // Camera
+  navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+    .then(function (s) {
+      status.camera = true; render();
+      s.getTracks().forEach(function (t) { t.stop(); });
+    })
+    .catch(function () { status.camera = false; render(); });
+
+  // Microphone
+  navigator.mediaDevices.getUserMedia({ video: false, audio: true })
+    .then(function (s) {
+      status.mic = true; render();
+      s.getTracks().forEach(function (t) { t.stop(); });
+    })
+    .catch(function () { status.mic = false; render(); });
+
+  // Internet
+  status.internet = navigator.onLine;
+  window.addEventListener("online",  function () { status.internet = true;  render(); });
+  window.addEventListener("offline", function () { status.internet = false; render(); });
+
+  agree.addEventListener("change", render);
+  render();
+  setupTabDetection();
+
+  // ── Start exam ──────────────────────────────────────────────────────────
+  function doStartExam() {
+    if (running) return;
+    running = true;
+    startBtn.disabled = true;
+    startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Preparing exam...';
+
+    fetch("/api/exam/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ exam_id: examId })
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (res.ok) {
+        // Request fullscreen BEFORE navigating so it carries to the exam page
+        var fs = document.documentElement.requestFullscreen
+               || document.documentElement.webkitRequestFullscreen
+               || document.documentElement.msRequestFullscreen;
+        if (fs) {
+          fs.call(document.documentElement).catch(function(){}).finally(function() {
+            window.location.href = "/student/exam/" + res.attempt_id;
+          });
+        } else {
+          window.location.href = "/student/exam/" + res.attempt_id;
+        }
+      } else {
+        alert(res.error || "Could not start exam.");
+        running = false;
+        startBtn.disabled = false;
+        startBtn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Start Exam';
+      }
+    })
+    .catch(function () {
+      alert("Network error. Please try again.");
+      running = false;
+      startBtn.disabled = false;
+      startBtn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Start Exam';
+    });
+  }
+
+  startBtn.addEventListener("click", doStartExam);
+})();
+</script>
+{% endblock %}

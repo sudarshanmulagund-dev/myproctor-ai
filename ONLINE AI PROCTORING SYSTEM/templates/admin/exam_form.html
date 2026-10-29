@@ -1,0 +1,57 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}{{ "Edit" if exam else "New" }} Exam{% endblock %}
+
+{% block admin_content %}
+<div class="panel" style="max-width:760px;">
+  <h5 class="section-title mb-4"><i class="bi bi-journal-plus me-2 text-primary"></i>{{ "Edit Exam" if exam else "Create Exam" }}</h5>
+  <form method="post">
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label">Exam Title</label>
+        <input type="text" class="form-control" name="title" value="{{ exam.title if exam }}" required />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Course</label>
+        <input type="text" class="form-control" name="course" value="{{ exam.course if exam }}" required />
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Department</label>
+        <select class="form-select" name="department" required>
+          <option value="">Select</option>
+          {% for d in ["Computer Science","Information Technology","Electronics","Mechanical","Civil"] %}
+          <option value="{{ d }}" {{ "selected" if exam and exam.department==d }}>{{ d }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Semester</label>
+        <select class="form-select" name="semester" required>
+          <option value="">Select</option>
+          {% for s in range(1,9) %}
+          <option value="Semester {{ s }}" {{ "selected" if exam and exam.semester==('Semester %d'|format(s)) }}>Semester {{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Duration (minutes)</label>
+        <input type="number" class="form-control" name="duration_minutes" min="1" value="{{ exam.duration_minutes if exam else 30 }}" required />
+      </div>
+      <div class="col-12">
+        <label class="form-label">Description</label>
+        <textarea class="form-control" name="description" rows="2">{{ exam.description if exam }}</textarea>
+      </div>
+      <div class="col-12">
+        <label class="form-label">Status</label>
+        <select class="form-select" name="status">
+          <option value="active" {{ "selected" if exam and exam.status=='active' }}>Active</option>
+          <option value="inactive" {{ "selected" if exam and exam.status=='inactive' }}>Inactive</option>
+        </select>
+      </div>
+      <div class="col-12 d-flex gap-2">
+        <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i>Save</button>
+        <a class="btn btn-outline-light" href="{{ url_for('admin.exams') }}">Cancel</a>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "student/base.html" %}
+{% block student_title %}Dashboard{% endblock %}
+
+{% block student_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+  <div>
+    <h3 class="mb-0">Hi, {{ student.full_name }}</h3>
+    <p class="small-muted mb-0">Welcome to your secure online examination area.</p>
+  </div>
+  <a class="btn btn-outline-light" href="{{ url_for('student.profile') }}"><i class="bi bi-person me-1"></i>View Profile</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-8">
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-journal-text me-2 text-primary"></i>Available Exams</h5>
+      {% if exams %}
+      <div class="row g-3">
+        {% for e in exams %}
+        <div class="col-md-6">
+          <div class="home-card">
+            <h6 class="mb-1">{{ e.title }}</h6>
+            <div class="small-muted mb-2">
+              {{ e.course }} &bull; {{ e.semester }} &bull;
+              {{ e.total_questions }} questions &bull; {{ e.duration_minutes }} min
+            </div>
+            <p class="small-muted">{{ e.description or "" }}</p>
+            <a class="btn btn-primary btn-sm" href="{{ url_for('student.pre_exam', exam_id=e.id) }}">
+              <i class="bi bi-play me-1"></i>Start Exam
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small-muted mb-0">No exams are currently available.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="stat-card mb-3">
+      <div class="icon" style="background:rgba(34,197,94,0.18);color:#22c55e;"><i class="bi bi-patch-check"></i></div>
+      <div class="value">{{ attempts|selectattr('passed', 'equalto', true)|list|length }}</div>
+      <div class="label">Exams Passed</div>
+    </div>
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-clock-history me-2 text-primary"></i>Recent Results</h5>
+      {% if attempts %}
+        {% for a in attempts[:5] %}
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary">
+          <div>
+            <div class="small">{{ a.exam.title }}</div>
+            <div class="small-muted" style="font-size:.75rem;">{{ a.started_at.strftime("%Y-%m-%d %H:%M") }}</div>
+          </div>
+          <div class="text-end">
+            <span class="badge {% if a.passed %}text-bg-success{% else %}text-bg-danger{% endif %}">
+              {{ "%.1f"|format(a.percentage) }}%
+            </span>
+            <div class="small-muted" style="font-size:.72rem;">{{ a.status }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <p class="small-muted mb-0">No results yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

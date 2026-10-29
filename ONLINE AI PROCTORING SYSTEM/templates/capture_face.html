@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Capture Face | AI Proctoring System{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card" style="max-width:520px;">
+    <div class="brand">
+      <div class="logo">AI</div>
+      <div>
+        <h1>AI Proctoring System</h1>
+        <div class="badge">Face Registration</div>
+      </div>
+    </div>
+    <p class="subtitle">
+      Account created for <b>{{ student.student_id }}</b> ({{ student.full_name }}).
+      Look straight at the camera and capture your face.
+    </p>
+
+    <div id="alertBox"></div>
+
+    <div class="cam-box mb-3">
+      <video id="cam" width="100%" muted playsinline></video>
+      <div class="cam-mask"></div>
+    </div>
+    <div class="capture-hint" id="hintLine">Point your face to the centre of the frame.</div>
+
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-outline-light w-50" id="startBtn"><i class="bi bi-camera-video me-1"></i>Start Camera</button>
+      <button class="btn btn-primary w-50" id="captureBtn" disabled>
+        <i class="bi bi-camera me-1"></i>Capture &amp; Save
+      </button>
+    </div>
+
+    <div class="auth-footer">
+      <a href="{{ url_for('auth.student_login') }}">Skip &amp; go to student login</a>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/face_capture.js') }}"></script>
+<script>
+(function () {
+  var video = document.getElementById("cam");
+  var startBtn = document.getElementById("startBtn");
+  var captureBtn = document.getElementById("captureBtn");
+  var alertBox = document.getElementById("alertBox");
+  var hint = document.getElementById("hintLine");
+
+  function showAlert(msg, type) {
+    alertBox.innerHTML = '<div class="alert alert-' + type + '">' + msg + '</div>';
+  }
+
+  startBtn.addEventListener("click", function () {
+    startBtn.disabled = true;
+    FaceCapture.start(video).then(function () {
+      captureBtn.disabled = false;
+      startBtn.innerHTML = '<i class="bi bi-camera-video me-1"></i>Camera On';
+      showAlert("Camera started. Press <b>Capture &amp; Save</b> when ready.", "info");
+    }).catch(function (e) {
+      startBtn.disabled = false;
+      showAlert(e.message, "danger");
+    });
+  });
+
+  captureBtn.addEventListener("click", function () {
+    captureBtn.disabled = true;
+    hint.textContent = "Processing face...";
+    var image = FaceCapture.snapshot(video);
+
+    FaceCapture.submit("{{ url_for('api.face_capture') }}", {
+      student_id: "{{ student.student_id }}",
+      image: image
+    }).then(function (res) {
+      if (res.ok) {
+        showAlert('<strong>Face saved successfully!</strong> You can now log in.', "success");
+        hint.textContent = "Face registration complete.";
+        captureBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Saved';
+        setTimeout(function () {
+          window.location.href = "{{ url_for('auth.student_login') }}";
+        }, 1600);
+      } else {
+        showAlert(res.error || "Failed to save face.", "danger");
+        hint.textContent = "Try again, keep your face clearly visible.";
+        captureBtn.disabled = false;
+      }
+    }).catch(function () {
+      showAlert("Network error. Please try again.", "danger");
+      captureBtn.disabled = false;
+    });
+  });
+})();
+</script>
+{% endblock %}

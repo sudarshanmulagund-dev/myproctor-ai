@@ -1,0 +1,203 @@
+{% extends "student/base.html" %}
+{% block student_title %}Exam - {{ exam.title }}{% endblock %}
+{% block head %}
+<style>
+  body { overflow-x: hidden; }
+  .exam-topbar .navbar-brand { color:#fff; }
+  .cam-mini { position: fixed; bottom: 20px; right: 20px; width: 180px; z-index: 1500;
+    border-radius: 12px; overflow: hidden; border: 1px solid rgba(148,163,184,.4); }
+
+  /* Fast Warning Banner */
+  #fastNotificationBanner {
+    position: fixed;
+    top: 65px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9000;
+    min-width: 320px;
+    max-width: 90%;
+    padding: 14px 24px;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 15px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    display: none;
+    animation: fadeInDown 0.3s ease-out;
+  }
+  @keyframes fadeInDown {
+    from { opacity: 0; transform: translate(-50%, -20px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+  }
+  .banner-warning { background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff; }
+  .banner-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #ffffff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Fast Notification Banner -->
+<div id="fastNotificationBanner">
+  <div class="d-flex align-items-center gap-2">
+    <i class="bi bi-exclamation-triangle-fill fs-5" id="bannerIcon"></i>
+    <span id="bannerText">Suspicious activity detected!</span>
+  </div>
+</div>
+
+<!-- Fullscreen Permission Overlay -->
+<div id="fullscreenOverlay" class="d-flex flex-column align-items-center justify-content-center" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.98); z-index: 9999; backdrop-filter: blur(10px); transition: opacity 0.5s ease; display: flex;">
+  <div class="panel text-center p-5" style="max-width: 500px; border: 1px solid rgba(148, 163, 184, 0.2); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); background: #1e293b; border-radius: 16px;">
+    <div class="mb-4">
+      <i class="bi bi-shield-lock-fill text-primary" style="font-size: 4rem; filter: drop-shadow(0 0 15px rgba(59, 130, 246, 0.5));"></i>
+    </div>
+    <h3 class="mb-3 text-white">Activate Secure Exam Mode</h3>
+    <p class="text-muted-2 mb-4" id="fullscreenMessage">
+      To maintain integrity, this exam requires fullscreen mode. Click below to enter fullscreen and begin.
+    </p>
+    <button class="btn btn-primary btn-lg w-100 py-3 font-semibold" id="enterFullscreenBtn">
+      <i class="bi bi-fullscreen me-2"></i>Enter Fullscreen &amp; Begin
+    </button>
+  </div>
+</div>
+
+<!-- Multi-Tab & Minimize Blocker Overlay -->
+<div id="tabBlockOverlay" class="d-flex flex-column align-items-center justify-content-center" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.99); z-index: 10000; backdrop-filter: blur(15px); display: none;">
+  <div class="panel text-center p-5" style="max-width: 550px; border: 2px solid #ef4444; box-shadow: 0 0 30px rgba(239, 68, 68, 0.5); background: #1e293b; border-radius: 16px;">
+    <div class="mb-3">
+      <i class="bi bi-window-stack text-danger" style="font-size: 4rem; filter: drop-shadow(0 0 15px rgba(239, 68, 68, 0.5));"></i>
+    </div>
+    <h3 class="mb-3 text-white">Multiple Tabs / Browser Minimize Detected</h3>
+    <p class="text-danger-light mb-4" id="tabBlockMessage" style="color: #fca5a5;">
+      You are not allowed to open other browser tabs or minimize the exam window. Please close all other browser tabs and return to single full-screen window to continue your exam.
+    </p>
+    <button class="btn btn-danger btn-lg w-100 py-3 font-semibold" id="resumeExamBtn">
+      <i class="bi bi-arrow-repeat me-2"></i>Return to Fullscreen &amp; Continue Exam
+    </button>
+  </div>
+</div>
+
+<!-- hidden server values -->
+<input type="hidden" id="attemptId" value="{{ attempt.id }}" />
+<input type="hidden" id="examId" value="{{ exam.id }}" />
+<input type="hidden" id="faceEnabled" value="{{ '1' if student.has_face_data else '0' }}" />
+
+<nav class="navbar navbar-dash exam-topbar">
+  <div class="container-fluid px-3">
+    <a class="navbar-brand d-flex align-items-center gap-2">
+      <div class="logo" style="width:32px;height:32px;font-size:14px;">AI</div>
+      <span style="font-size:.95rem;">{{ exam.title }}</span>
+    </a>
+    <div class="d-flex align-items-center gap-3">
+      <div class="d-none d-md-flex flex-column align-items-center">
+        <span class="small" style="color:#94a3b8;">Warnings</span>
+        <div class="warnings-tracker">
+          <div class="w" id="w1"></div><div class="w" id="w2"></div><div class="w" id="w3"></div>
+        </div>
+      </div>
+      <div class="d-flex flex-column align-items-center">
+        <span class="small" style="color:#94a3b8;">Time Remaining</span>
+        <div class="timer-badge" id="timer">--:--</div>
+      </div>
+      <a class="btn btn-danger btn-sm" id="submitBtn"><i class="bi bi-send me-1"></i>Submit</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-4">
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="question-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="badge text-bg-secondary">Question <span id="qIdx">1</span> / <span id="qTotal">-</span></span>
+          <span class="small-muted">Marks: <span id="qMarks">-</span></span>
+        </div>
+        <h5 class="mb-4" id="qText">Loading...</h5>
+        <div id="options"></div>
+        <div class="d-flex justify-content-between mt-4">
+          <button class="btn btn-outline-light" id="prevBtn"><i class="bi bi-arrow-left me-1"></i>Previous</button>
+          <button class="btn btn-primary" id="nextBtn">Next <i class="bi bi-arrow-right ms-1"></i></button>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="panel">
+        <h5 class="section-title mb-3"><i class="bi bi-grid me-2 text-primary"></i>Questions</h5>
+        <div class="palette" id="palette"></div>
+        <hr class="border-secondary" />
+        <div class="small-muted d-flex justify-content-between">
+          <span><span class="badge text-bg-success">&nbsp;</span> Answered</span>
+          <span><span class="badge text-bg-secondary">&nbsp;</span> Not answered</span>
+        </div>
+        <div class="small-muted mt-2">Autosaved automatically. Do not refresh this page.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- proctor alert overlay -->
+<div id="proctorAlert" class="proctor-alert" style="display:none;"></div>
+
+<!-- mini webcam feed -->
+<div class="cam-mini">
+  <video id="proctCam" width="100%" muted playsinline style="display:block;"></video>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/proctor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/exam.js') }}"></script>
+<script>
+(function() {
+  var overlay = document.getElementById("fullscreenOverlay");
+  var enterBtn = document.getElementById("enterFullscreenBtn");
+  var tabBlockOverlay = document.getElementById("tabBlockOverlay");
+  var resumeBtn = document.getElementById("resumeExamBtn");
+  var msgEl = document.getElementById("fullscreenMessage");
+  var titleEl = overlay.querySelector("h3");
+  var firstTime = true;
+
+  function requestFullscreen() {
+    var elem = document.documentElement;
+    if (elem.requestFullscreen) {
+      elem.requestFullscreen();
+    } else if (elem.webkitRequestFullscreen) {
+      elem.webkitRequestFullscreen();
+    } else if (elem.msRequestFullscreen) {
+      elem.msRequestFullscreen();
+    }
+  }
+
+  enterBtn.addEventListener("click", function () {
+    requestFullscreen();
+  });
+
+  if (resumeBtn) {
+    resumeBtn.addEventListener("click", function () {
+      requestFullscreen();
+      tabBlockOverlay.style.setProperty("display", "none", "important");
+    });
+  }
+
+  document.addEventListener("fullscreenchange", function () {
+    if (document.fullscreenElement) {
+      overlay.style.setProperty("display", "none", "important");
+      tabBlockOverlay.style.setProperty("display", "none", "important");
+      firstTime = false;
+    } else {
+      if (!firstTime) {
+        tabBlockOverlay.style.setProperty("display", "flex", "important");
+      } else {
+        overlay.style.setProperty("display", "flex", "important");
+      }
+    }
+  });
+
+  // Initial check
+  if (document.fullscreenElement) {
+    overlay.style.setProperty("display", "none", "important");
+    firstTime = false;
+  } else {
+    overlay.style.setProperty("display", "flex", "important");
+  }
+})();
+</script>
+{% endblock %}

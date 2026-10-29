@@ -1,0 +1,66 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}{{ 'Edit' if org else 'Add' }} Organization{% endblock %}
+{% set active = 'organizations' %}
+
+{% block admin_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+  <div>
+    <h3 class="mb-0">{{ 'Edit' if org else 'Add' }} Organization</h3>
+    <p class="small-muted mb-0">{{ 'Update organization details' if org else 'Add a new college or company' }}</p>
+  </div>
+  <a class="btn btn-outline-light" href="{{ url_for('admin.organizations') }}">
+    <i class="bi bi-arrow-left me-1"></i>Back to Organizations
+  </a>
+</div>
+
+<div class="panel">
+  <form method="POST">
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label">Organization Name *</label>
+        <input type="text" class="form-control" name="name" value="{{ org.name if org else '' }}" required>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label">Organization Type</label>
+        <select class="form-select" name="org_type">
+          <option value="College" {{ 'selected' if org and org.org_type=='College' else '' }}>College</option>
+          <option value="Company" {{ 'selected' if org and org.org_type=='Company' else '' }}>Company</option>
+        </select>
+      </div>
+    </div>
+    
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label">Contact Email</label>
+        <input type="email" class="form-control" name="contact_email" value="{{ org.contact_email if org else '' }}">
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label">Contact Phone</label>
+        <input type="tel" class="form-control" name="contact_phone" value="{{ org.contact_phone if org else '' }}">
+      </div>
+    </div>
+    
+    <div class="mb-3">
+      <label class="form-label">Address</label>
+      <textarea class="form-control" name="address" rows="3">{{ org.address if org else '' }}</textarea>
+    </div>
+    
+    {% if org %}
+    <div class="mb-3">
+      <label class="form-label">Status</label>
+      <select class="form-select" name="status">
+        <option value="active" {{ 'selected' if org.status=='active' else '' }}>Active</option>
+        <option value="inactive" {{ 'selected' if org.status=='inactive' else '' }}>Inactive</option>
+      </select>
+    </div>
+    {% endif %}
+    
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary">
+        <i class="bi bi-check-lg me-1"></i>{{ 'Update' if org else 'Add' }} Organization
+      </button>
+      <a class="btn btn-outline-light" href="{{ url_for('admin.organizations') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

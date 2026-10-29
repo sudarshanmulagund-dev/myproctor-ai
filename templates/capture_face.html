@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Capture Face | AI Proctoring System{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card" style="max-width:520px;">
+    <div class="brand">
+      <div class="logo">AI</div>
+      <div>
+        <h1>AI Proctoring System</h1>
+        <div class="badge">Face Registration</div>
+      </div>
+    </div>
+    <p class="subtitle">
+      Account created for <b>{{ student.student_id }}</b> ({{ student.full_name }}).
+      Look straight at the camera and capture your face.
+    </p>
+
+    <div id="alertBox"></div>
+
+    <div class="cam-box mb-3">
+      <video id="cam" width="100%" muted playsinline></video>
+      <div class="cam-mask"></div>
+    </div>
+    <div class="capture-hint" id="hintLine">Point your face to the centre of the frame.</div>
+
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-outline-light w-50" id="startBtn"><i class="bi bi-camera-video me-1"></i>Start Camera</button>
+      <button class="btn btn-primary w-50" id="captureBtn" disabled>
+        <i class="bi bi-camera me-1"></i>Capture &amp; Save
+      </button>
+    </div>
+
+    <div class="auth-footer">
+      <small class="text-muted">
+        Face capture is required for identity verification during exams.
+      </small>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/face_capture.js') }}"></script>
+<script>
+(function () {
+  console.log("Face capture script loaded");
+  
+  var video = document.getElementById("cam");
+  var startBtn = document.getElementById("startBtn");
+  var captureBtn = document.getElementById("captureBtn");
+  var alertBox = document.getElementById("alertBox");
+  var hint = document.getElementById("hintLine");
+
+  function showAlert(msg, type) {
+    alertBox.innerHTML = '<div class="alert alert-' + type + '">' + msg + '</div>';
+  }
+
+  // Check if FaceCapture is loaded
+  if (typeof FaceCapture === 'undefined') {
+    showAlert("Error: FaceCapture library not loaded. Please refresh the page.", "danger");
+    console.error("FaceCapture is not defined");
+  } else {
+    console.log("FaceCapture is available");
+  }
+
+  function startCamera() {
+    console.log("Starting camera...");
+    startBtn.disabled = true;
+    
+    // Check browser support
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showAlert("Your browser does not support camera access. Please use Chrome, Firefox, or Edge.", "danger");
+      startBtn.disabled = false;
+      return;
+    }
+    
+    FaceCapture.start(video).then(function () {
+      console.log("Camera started successfully");
+      captureBtn.disabled = false;
+      startBtn.innerHTML = '<i class="bi bi-camera-video me-1"></i>Camera On';
+      showAlert("Camera started. Press <b>Capture &amp; Save</b> when ready.", "info");
+    }).catch(function (e) {
+      console.error("Camera start error:", e);
+      startBtn.disabled = false;
+      showAlert("Camera access denied. Please allow webcam permissions and refresh the page. <br><small>Error: " + e.message + "</small>", "danger");
+    });
+  }
+
+  startBtn.addEventListener("click", startCamera);
+
+  // Auto-start camera on page load
+  window.addEventListener('load', function() {
+    console.log("Page loaded, auto-starting camera");
+    setTimeout(startCamera, 500);
+  });
+
+  captureBtn.addEventListener("click", function () {
+    console.log("Capture button clicked");
+    captureBtn.disabled = true;
+    hint.textContent = "Processing face...";
+    
+    try {
+      var image = FaceCapture.snapshot(video);
+      console.log("Image captured, length:", image.length);
+
+      FaceCapture.submit("{{ url_for('api.face_capture') }}", {
+        student_id: "{{ student.student_id }}",
+        image: image
+      }).then(function (res) {
+        console.log("Server response:", res);
+        if (res.ok) {
+          showSuccessModal("Registration Successful!", "Face saved. You can now log in.", "{{ url_for('auth.student_login') }}");
+          hint.textContent = "Face registration complete.";
+          captureBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Saved';
+        } else {
+          showAlert(res.error || "Failed to save face.", "danger");
+          hint.textContent = "Try again, keep your face clearly visible.";
+          captureBtn.disabled = false;
+        }
+      }).catch(function (err) {
+        console.error("Network error:", err);
+        showAlert("Network error. Please try again.", "danger");
+        captureBtn.disabled = false;
+      });
+    } catch (e) {
+      console.error("Capture error:", e);
+      showAlert("Error capturing image. Please try again.", "danger");
+      captureBtn.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,233 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}{{ branch }} Students{% endblock %}
+
+{% block admin_content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+
+        <h2 class="mb-1">
+            <i class="bi bi-people text-info me-2"></i>
+            {{ branch }} Students
+        </h2>
+
+        <p class="text-muted mb-0">
+            Students in {{ branch }}
+        </p>
+
+    </div>
+
+    <a href="{{ url_for('admin.students') }}" class="btn btn-outline-light">
+        <i class="bi bi-arrow-left me-1"></i>
+        Back to All Branches
+    </a>
+
+</div>
+
+
+<!-- SEARCH -->
+
+<div class="mb-4">
+
+    <input
+        type="text"
+        id="studentSearch"
+        class="form-control"
+        placeholder="Search USN or name..."
+        onkeyup="searchStudents()"
+    >
+
+</div>
+
+
+<!-- SEMESTER FOLDERS -->
+
+{% if semester_groups %}
+
+<div id="semesterList">
+
+{% for semester, students in semester_groups.items() %}
+
+{% if students %}
+
+<div class="semester-folder mb-4" data-semester="{{ semester|lower }}">
+
+    <a href="{{ url_for('admin.students_semester', branch=branch, semester=semester) }}" class="text-decoration-none d-block">
+
+        <div class="semester-header">
+
+            <div class="d-flex align-items-center">
+                <div class="semester-icon me-3">
+                    <i class="bi bi-folder2-open"></i>
+                </div>
+                <div>
+                    <div class="semester-name">{{ semester }}</div>
+                    <div class="semester-count">
+                        {{ students|length }} Student{% if students|length != 1 %}s{% endif %}
+                    </div>
+                </div>
+            </div>
+            <i class="bi bi-chevron-right semester-chevron"></i>
+
+        </div>
+
+    </a>
+
+</div>
+
+{% endif %}
+
+{% endfor %}
+
+</div>
+
+{% else %}
+
+<div class="panel text-center p-5">
+
+    <i class="bi bi-people fs-1 text-muted"></i>
+
+    <h5 class="mt-3">
+        No students found in {{ branch }}.
+    </h5>
+
+</div>
+
+{% endif %}
+
+
+<style>
+
+.semester-folder {
+    border-radius: 12px;
+    background: rgba(30, 45, 70, 0.9);
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    overflow: hidden;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.semester-header {
+    padding: 16px 20px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.1));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.semester-header:hover {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(139, 92, 246, 0.2));
+}
+
+.semester-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(99, 102, 241, 0.2);
+    color: #818cf8;
+    font-size: 18px;
+}
+
+.semester-name {
+    font-weight: 600;
+    font-size: 15px;
+    color: #ffffff;
+}
+
+.semester-count {
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+.semester-chevron {
+    transition: 0.3s;
+    color: rgba(255,255,255,0.4);
+}
+
+.student-list {
+    padding: 10px 20px;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.student-item {
+    padding: 12px;
+    border-radius: 8px;
+    background: rgba(30, 45, 70, 0.6);
+    border: 1px solid rgba(255,255,255,0.05);
+    margin-bottom: 8px;
+}
+
+.student-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(59, 130, 246, 0.2);
+    color: #60a5fa;
+    font-size: 16px;
+}
+
+.student-usn {
+    font-weight: 700;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+.student-name {
+    margin-top: 2px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 13px;
+}
+
+.student-email {
+    margin-top: 2px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 12px;
+}
+
+</style>
+
+
+<script>
+
+function toggleSemester(semesterId) {
+    const list = document.getElementById('semester-' + semesterId);
+    const chevron = document.getElementById('chevron-' + semesterId);
+    
+    if (list.style.display === 'none') {
+        list.style.display = 'block';
+        chevron.classList.remove('bi-chevron-right');
+        chevron.classList.add('bi-chevron-down');
+    } else {
+        list.style.display = 'none';
+        chevron.classList.remove('bi-chevron-down');
+        chevron.classList.add('bi-chevron-right');
+    }
+}
+
+function searchStudents() {
+    const search = document.getElementById("studentSearch")
+        .value
+        .toLowerCase()
+        .trim();
+
+    document.querySelectorAll(".student-item").forEach(function(item) {
+        const data = item.getAttribute("data-student") || "";
+        
+        if (data.includes(search)) {
+            item.style.display = "block";
+        } else {
+            item.style.display = "none";
+        }
+    });
+}
+
+</script>
+
+{% endblock %}

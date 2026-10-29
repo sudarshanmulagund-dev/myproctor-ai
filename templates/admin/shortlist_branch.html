@@ -1,0 +1,211 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}{{ branch }} Shortlist{% endblock %}
+
+{% block admin_content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+
+        <h2 class="mb-1">
+            <i class="bi bi-building text-info me-2"></i>
+            {{ branch }} Shortlist
+        </h2>
+
+        <p class="text-muted mb-0">
+            Shortlisted students for {{ branch }}
+        </p>
+
+    </div>
+
+    <a href="{{ url_for('admin.shortlist') }}" class="btn btn-outline-light">
+        <i class="bi bi-arrow-left me-1"></i>
+        Back to All Branches
+    </a>
+
+</div>
+
+
+<!-- BULK UPLOAD -->
+
+<div class="panel mb-4">
+
+    <h6 class="section-title mb-3">
+        <i class="bi bi-upload me-2 text-primary"></i>Bulk Upload
+    </h6>
+
+    <form method="post" action="{{ url_for('admin.shortlist_upload_branch', branch=branch) }}" enctype="multipart/form-data">
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label class="form-label">Select File (Excel or CSV)</label>
+                <input type="file" class="form-control" name="file" accept=".xlsx,.xls,.csv" required />
+                <small class="text-muted">File should contain columns: USN, Name, Reason</small>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">&nbsp;</label>
+                <button class="btn btn-primary w-100" type="submit">
+                    <i class="bi bi-upload me-1"></i>Upload
+                </button>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">&nbsp;</label>
+                <a href="{{ url_for('admin.download_shortlist_template') }}" class="btn btn-outline-info w-100">
+                    <i class="bi bi-download me-1"></i>Download Template
+                </a>
+            </div>
+
+        </div>
+
+    </form>
+
+</div>
+
+
+<!-- SEARCH -->
+
+<div class="mb-4">
+
+    <input
+        type="text"
+        id="studentSearch"
+        class="form-control"
+        placeholder="Search USN or name..."
+        onkeyup="searchStudents()"
+    >
+
+</div>
+
+
+<!-- STUDENT LIST -->
+
+{% if shortlists %}
+
+<div id="studentList">
+
+{% for item in shortlists %}
+
+<div style="background: rgba(30, 45, 70, 0.8); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 15px; margin-bottom: 10px; transition: all 0.3s ease;"
+     data-student="{{ item.student_usn|lower if item.student_usn else '' }} {{ item.student_name|lower if item.student_name else '' }} {{ item.student.student_id|lower if item.student else '' }} {{ item.student.full_name|lower if item.student else '' }}"
+     onmouseover="this.style.transform='translateX(5px)'; this.style.background='rgba(45, 65, 95, 0.95)'; this.style.borderColor='rgba(99,102,241,0.3)'"
+     onmouseout="this.style.transform='translateX(0)'; this.style.background='rgba(30, 45, 70, 0.8)'; this.style.borderColor='rgba(255,255,255,0.08)'">
+
+    <div class="d-flex justify-content-between align-items-center">
+
+        <div class="d-flex align-items-center">
+
+            <div class="student-icon me-3">
+                <i class="bi bi-person-fill"></i>
+            </div>
+
+            <div>
+
+                <div class="student-usn">
+                    {{ item.student_usn or (item.student.student_id if item.student else '-') }}
+                </div>
+
+                <div class="student-name">
+                    {{ item.student_name or (item.student.full_name if item.student else '-') }}
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="text-end">
+
+            <span class="badge text-bg-warning mb-1">
+                {{ item.reason }}
+            </span>
+
+            <div class="small-muted mt-1">
+                {{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '-' }}
+            </div>
+
+            <div class="mt-2">
+                <form method="post" action="{{ url_for('admin.shortlist_remove', id=item.id) }}" class="d-inline">
+                    <button class="btn btn-sm btn-outline-danger" type="submit">
+                        <i class="bi bi-trash"></i> Remove
+                    </button>
+                </form>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endfor %}
+
+</div>
+
+{% else %}
+
+<div class="panel text-center p-5">
+
+    <i class="bi bi-people fs-1 text-muted"></i>
+
+    <h5 class="mt-3">
+        No students shortlisted for {{ branch }}.
+    </h5>
+
+</div>
+
+{% endif %}
+
+
+<style>
+
+.student-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+    font-size: 20px;
+}
+
+.student-usn {
+    font-weight: 700;
+    font-size: 15px;
+    color: #ffffff;
+}
+
+.student-name {
+    margin-top: 3px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 14px;
+}
+
+</style>
+
+
+<script>
+
+function searchStudents() {
+    const search = document.getElementById("studentSearch")
+        .value
+        .toLowerCase()
+        .trim();
+
+    document.querySelectorAll("#studentList > div").forEach(function(folder) {
+        const data = folder.getAttribute("data-student") || "";
+        
+        if (data.includes(search)) {
+            folder.style.display = "block";
+        } else {
+            folder.style.display = "none";
+        }
+    });
+}
+
+</script>
+
+{% endblock %}

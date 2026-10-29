@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Verify OTP | Organization{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="brand">
+      <div class="logo"><i class="bi bi-building"></i></div>
+      <div>
+        <h1>AI Proctoring System</h1>
+        <div class="badge">Verify OTP</div>
+      </div>
+    </div>
+    <p class="subtitle">Enter the OTP sent to your email to reset your password.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="post" id="otpForm">
+      <input type="hidden" name="email" value="{{ email }}" />
+      <div class="mb-3">
+        <label class="form-label">OTP</label>
+        <input type="text" class="form-control" name="otp" required placeholder="Enter 6-digit OTP" maxlength="6" pattern="\d{6}" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">New Password</label>
+        <input type="password" class="form-control" name="new_password" required placeholder="New password (min 6 characters)" minlength="6" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Confirm New Password</label>
+        <input type="password" class="form-control" name="confirm_password" required placeholder="Confirm new password" />
+      </div>
+      <button class="btn btn-primary w-100" type="submit"><i class="bi bi-check-circle me-1"></i>Verify & Reset Password</button>
+    </form>
+
+    <div class="auth-footer">
+      <a href="{{ url_for('auth.organization_forgot_password') }}">Resend OTP</a>
+      <br>
+      <a href="{{ url_for('auth.organization_login') }}">Back to Login</a>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('otpForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const form = this;
+  fetch(form.action, {
+    method: 'POST',
+    body: new FormData(form)
+  }).then(response => response.text()).then(html => {
+    if (html.includes('alert-danger')) {
+      document.open();
+      document.write(html);
+      document.close();
+    } else {
+      showSuccessModal('Password Reset Successful!', 'Your password has been updated. Redirecting to login...', '/organization/login');
+    }
+  });
+});
+</script>
+{% endblock %}

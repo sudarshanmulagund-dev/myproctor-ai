@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}Exams{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">
+  <h4 class="mb-0"><i class="bi bi-journal-text me-2 text-primary"></i>Create / Manage Exams</h4>
+  <a class="btn btn-primary" href="{{ url_for('admin.exam_add') }}"><i class="bi bi-plus-lg me-1"></i>Create Exam</a>
+</div>
+
+<div class="row g-3">
+  {% for e in exams %}
+  <div class="col-md-6 col-lg-4">
+    <div class="home-card">
+      <div class="d-flex justify-content-between">
+        <h6 class="mb-1">{{ e.title }}</h6>
+        <span class="badge {{ 'text-bg-success' if e.status=='active' else 'text-bg-secondary' }}">{{ e.status }}</span>
+      </div>
+      <div class="small-muted mb-2">{{ e.course }} / {{ e.semester }} &bull; {{ e.total_questions }} Q &bull; {{ e.duration_minutes }} min</div>
+      <p class="small-muted small">{{ e.description or "" }}</p>
+      <div class="d-flex flex-wrap gap-1">
+        <a class="btn btn-sm btn-outline-light" href="{{ url_for('admin.exam_questions', exam_id=e.id) }}"><i class="bi bi-question-circle me-1"></i>Questions</a>
+        <a class="btn btn-sm btn-outline-light" href="{{ url_for('admin.exam_edit', exam_id=e.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('admin.exam_delete', exam_id=e.id) }}" class="d-inline"
+              onsubmit="return confirm('Delete this exam and all its questions/attempts?');">
+          <button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="panel text-center text-muted-2">No exams yet. Create one to get started.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

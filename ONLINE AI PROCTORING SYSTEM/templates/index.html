@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Home | AI Proctoring System{% endblock %}
+
+{% block content %}
+<nav class="navbar navbar-expand-lg navbar-dash">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('auth.home') }}">
+      <div class="logo" style="width:36px;height:36px;font-size:16px;">AI</div>
+      <span>AI Proctoring System</span>
+    </a>
+    <div class="d-flex align-items-center gap-2">
+      <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.about') }}">About</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="hero-section">
+    <div class="hero-logo">AI</div>
+    <h1>College Name</h1>
+    <p class="lead">
+      Secure online examinations powered by Artificial Intelligence.
+      Real-time face detection, voice monitoring and automatic cheating analysis.
+    </p>
+    <div class="d-flex justify-content-center gap-3 flex-wrap mt-4">
+      <a class="btn btn-primary btn-lg px-4" href="{{ url_for('auth.student_login') }}">
+        <i class="bi bi-box-arrow-in-right me-1"></i> Student Login
+      </a>
+      <a class="btn btn-outline-light btn-lg px-4" href="{{ url_for('auth.register') }}">
+        <i class="bi bi-person-plus me-1"></i> Student Registration
+      </a>
+      <a class="btn btn-outline-light btn-lg px-4" href="{{ url_for('auth.admin_login') }}">
+        <i class="bi bi-shield-lock me-1"></i> Admin Login
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <div class="col-md-6 col-lg-3">
+      <div class="feature-card">
+        <div class="icon" style="background:rgba(79,70,229,0.2);color:#818cf8;"><i class="bi bi-camera-video"></i></div>
+        <h5 class="h6">Face Detection</h5>
+        <p class="small-muted mb-0">Continuous webcam monitoring detects multiple faces, face loss and identity.</p>
+      </div>
+    </div>
+    <div class="col-md-6 col-lg-3">
+      <div class="feature-card">
+        <div class="icon" style="background:rgba(34,197,94,0.2);color:#22c55e;"><i class="bi bi-mic"></i></div>
+        <h5 class="h6">Voice Detection</h5>
+        <p class="small-muted mb-0">Microphone analysis flags talking or unusual audio during the exam.</p>
+      </div>
+    </div>
+    <div class="col-md-6 col-lg-3">
+      <div class="feature-card">
+        <div class="icon" style="background:rgba(245,158,11,0.2);color:#f59e0b;"><i class="bi bi-shield-exclamation"></i></div>
+        <h5 class="h6">Anti-Cheating</h5>
+        <p class="small-muted mb-0">Tab switching, fullscreen exit and browser minimize are all recorded.</p>
+      </div>
+    </div>
+    <div class="col-md-6 col-lg-3">
+      <div class="feature-card">
+        <div class="icon" style="background:rgba(236,72,153,0.2);color:#f472b6;"><i class="bi bi-graph-up"></i></div>
+        <h5 class="h6">Analytics &amp; Reports</h5>
+        <p class="small-muted mb-0">Cheating scores, behaviour reports and PDF/Excel exports for admins.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

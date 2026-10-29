@@ -1,0 +1,307 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}Students{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">
+  <h4 class="mb-0"><i class="bi bi-people me-2 text-primary"></i>Manage Students</h4>
+  <a class="btn btn-primary" href="{{ url_for('admin.student_add') }}"><i class="bi bi-plus-lg me-1"></i>Add Student</a>
+</div>
+
+<div class="panel mb-3">
+  <div class="row g-2">
+    <div class="col-md-3">
+      <label class="form-label small">Search</label>
+      <div class="input-group input-group-sm">
+        <input type="text" class="form-control" placeholder="Search by name, ID, or email" 
+               value="{{ search_query }}" id="searchInput" />
+        <button class="btn btn-outline-light" onclick="performSearch()">
+          <i class="bi bi-search"></i>
+        </button>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small">Filter by Branch</label>
+      <select class="form-select form-select-sm" id="branchFilter" onchange="performSearch()">
+        <option value="">All Branches</option>
+        {% for branch in branches %}
+        <option value="{{ branch }}" {{ "selected" if selected_branch==branch }}>{{ branch }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small">Filter by Semester</label>
+      <select class="form-select form-select-sm" id="semesterFilter" onchange="performSearch()">
+        <option value="">All Semesters</option>
+        {% for sem in semesters %}
+        <option value="{{ sem }}" {{ "selected" if selected_semester==sem }}>{{ sem }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small">&nbsp;</label>
+      <a class="btn btn-sm btn-outline-light w-100" href="{{ url_for('admin.students') }}">
+        <i class="bi bi-x-circle me-1"></i>Clear Filters
+      </a>
+    </div>
+  </div>
+</div>
+
+<script>
+function performSearch() {
+  var search = document.getElementById('searchInput').value;
+  var branch = document.getElementById('branchFilter').value;
+  var semester = document.getElementById('semesterFilter').value;
+  var url = '?';
+  if (search) url += 'search=' + encodeURIComponent(search) + '&';
+  if (branch) url += 'branch=' + encodeURIComponent(branch) + '&';
+  if (semester) url += 'semester=' + encodeURIComponent(semester) + '&';
+  window.location.href = url.slice(0, -1);
+}
+
+document.getElementById('searchInput').addEventListener('keyup', function(e) {
+  if (e.key === 'Enter') performSearch();
+});
+</script>
+
+<!-- BRANCH FOLDERS -->
+
+{% if branch_semester_groups %}
+
+<div id="branchList">
+
+{% for branch, semesters in branch_semester_groups.items() %}
+
+{% if semesters %}
+
+<div class="branch-folder mb-4">
+
+    <a href="{{ url_for('admin.students_branch', branch=branch) }}" class="text-decoration-none d-block">
+
+        <div class="branch-header">
+
+            <div class="d-flex align-items-center">
+                <div class="branch-icon me-3">
+                    <i class="bi bi-folder-fill"></i>
+                </div>
+                <div>
+                    <div class="branch-name">{{ branch }}</div>
+                    <div class="branch-count">
+                        {{ semesters|length }} Semester{% if semesters|length != 1 %}s{% endif %}, {{ semesters.values()|map('length')|sum }} Student{% if semesters.values()|map('length')|sum != 1 %}s{% endif %}
+                    </div>
+                </div>
+            </div>
+            <i class="bi bi-chevron-right branch-chevron"></i>
+
+        </div>
+
+    </a>
+
+</div>
+
+{% endif %}
+
+{% endfor %}
+
+</div>
+
+{% else %}
+
+<div class="panel text-center p-5">
+
+    <i class="bi bi-people fs-1 text-muted"></i>
+
+    <h5 class="mt-3">
+        {% if search_query or selected_branch or selected_semester %}
+            No students found matching your criteria.
+        {% else %}
+            No students registered.
+        {% endif %}
+    </h5>
+
+</div>
+
+{% endif %}
+
+
+<style>
+
+.branch-folder {
+    border-radius: 12px;
+    background: rgba(30, 45, 70, 0.9);
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    overflow: hidden;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.branch-header {
+    padding: 16px 20px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.1));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.branch-header:hover {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(139, 92, 246, 0.2));
+}
+
+.branch-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(99, 102, 241, 0.2);
+    color: #818cf8;
+    font-size: 18px;
+}
+
+.branch-name {
+    font-weight: 600;
+    font-size: 15px;
+    color: #ffffff;
+}
+
+.branch-count {
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+.branch-chevron {
+    transition: 0.3s;
+    color: rgba(255,255,255,0.4);
+}
+
+.semester-list {
+    padding: 10px 20px;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.semester-folder {
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background: rgba(40, 55, 80, 0.8);
+    border: 1px solid rgba(255,255,255,0.05);
+}
+
+.semester-header {
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.semester-header:hover {
+    background: rgba(60, 75, 100, 0.8);
+}
+
+.semester-icon {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(139, 92, 246, 0.2);
+    color: #a78bfa;
+    font-size: 14px;
+}
+
+.semester-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+.semester-count {
+    color: rgba(255,255,255,0.5);
+    font-size: 11px;
+    margin-top: 2px;
+}
+
+.semester-chevron {
+    transition: 0.3s;
+    color: rgba(255,255,255,0.4);
+}
+
+.student-list {
+    padding: 8px 16px 12px;
+}
+
+.student-item {
+    padding: 12px;
+    border-radius: 8px;
+    background: rgba(30, 45, 70, 0.6);
+    border: 1px solid rgba(255,255,255,0.05);
+    margin-bottom: 8px;
+}
+
+.student-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(59, 130, 246, 0.2);
+    color: #60a5fa;
+    font-size: 16px;
+}
+
+.student-usn {
+    font-weight: 700;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+.student-name {
+    margin-top: 2px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 13px;
+}
+
+.student-email {
+    margin-top: 2px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 12px;
+}
+
+</style>
+
+
+<script>
+
+function toggleBranch(branchId) {
+    const list = document.getElementById('branch-' + branchId);
+    const chevron = document.getElementById('chevron-' + branchId);
+    
+    if (list.style.display === 'none') {
+        list.style.display = 'block';
+        chevron.classList.remove('bi-chevron-right');
+        chevron.classList.add('bi-chevron-down');
+    } else {
+        list.style.display = 'none';
+        chevron.classList.remove('bi-chevron-down');
+        chevron.classList.add('bi-chevron-right');
+    }
+}
+
+function toggleSemester(semesterId) {
+    const list = document.getElementById('semester-' + semesterId);
+    const chevron = document.getElementById('chevron-' + semesterId);
+    
+    if (list.style.display === 'none') {
+        list.style.display = 'block';
+        chevron.classList.remove('bi-chevron-right');
+        chevron.classList.add('bi-chevron-down');
+    } else {
+        list.style.display = 'none';
+        chevron.classList.remove('bi-chevron-down');
+        chevron.classList.add('bi-chevron-right');
+    }
+}
+
+</script>
+
+{% endblock %}

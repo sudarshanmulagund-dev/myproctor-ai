@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{% block admin_title %}{% endblock %} | Admin{% endblock %}
+
+{% block navbar %}
+<nav class="navbar navbar-dash">
+  <div class="container-fluid px-3">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('admin.dashboard') }}">
+      <div class="logo" style="width:34px;height:34px;font-size:15px;"><i class="bi bi-shield-lock"></i></div>
+      <span>Admin Console</span>
+    </a>
+    <div class="d-flex align-items-center gap-3">
+      <span class="small-muted">DB: {{ db_engine }}</span>
+      <a class="btn btn-danger btn-sm" href="{{ url_for('auth.logout') }}"><i class="bi bi-box-arrow-right me-1"></i>Logout</a>
+    </div>
+  </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="row g-0">
+  <div class="col-12 col-md-2 sidebar p-3">
+    <nav class="nav flex-column">
+      <a class="nav-link {% if active=='dashboard' %}active{% endif %}" href="{{ url_for('admin.dashboard') }}"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
+      <a class="nav-link {% if active=='students' %}active{% endif %}" href="{{ url_for('admin.students') }}"><i class="bi bi-people me-2"></i>Manage Students</a>
+      <a class="nav-link {% if active=='exams' %}active{% endif %}" href="{{ url_for('admin.exams') }}"><i class="bi bi-journal-text me-2"></i>Create Exams</a>
+      <a class="nav-link {% if active=='questions' %}active{% endif %}" href="{{ url_for('admin.exams') }}"><i class="bi bi-question-circle me-2"></i>Manage Questions</a>
+      <a class="nav-link {% if active=='results' %}active{% endif %}" href="{{ url_for('admin.results') }}"><i class="bi bi-clipboard-data me-2"></i>View Results</a>
+      <a class="nav-link {% if active=='logs' %}active{% endif %}" href="{{ url_for('admin.logs') }}"><i class="bi bi-shield-exclamation me-2"></i>Activity Logs</a>
+      <a class="nav-link {% if active=='analytics' %}active{% endif %}" href="{{ url_for('admin.analytics') }}"><i class="bi bi-graph-up me-2"></i>Analytics</a>
+      <hr class="border-secondary" />
+      <span class="small-muted px-2">Reports</span>
+      <a class="nav-link" href="{{ url_for('admin.report_pdf_logs') }}"><i class="bi bi-file-earmark-pdf me-2"></i>Violation PDF</a>
+      <a class="nav-link" href="{{ url_for('admin.report_excel_results') }}"><i class="bi bi-file-earmark-excel me-2"></i>Results Excel</a>
+      <a class="nav-link" href="{{ url_for('admin.report_excel_logs') }}"><i class="bi bi-file-earmark-excel me-2"></i>Logs Excel</a>
+    </nav>
+  </div>
+  <div class="col-12 col-md-10 p-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block admin_content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

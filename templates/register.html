@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Student Registration | AI Proctoring System{% endblock %}
+{% block head %}
+<style>.face-note{border:1px dashed rgba(148,163,184,.4);border-radius:10px;padding:10px 12px;}</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="brand">
+      <div class="logo">AI</div>
+      <div>
+        <h1>AI Proctoring System</h1>
+        <div class="badge">Student Registration</div>
+      </div>
+    </div>
+    <p class="subtitle">Create your account. You'll capture your face after this step.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="post" novalidate id="registerForm">
+      <div class="mb-3">
+        <label class="form-label">Full Name</label>
+        <input type="text" class="form-control" name="full_name" required placeholder="e.g. John Doe" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-control" name="email" required placeholder="you@college.edu" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Phone Number</label>
+        <input type="text" class="form-control" name="phone_number" required placeholder="e.g. +91 9876543210" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Organization Code (Optional)</label>
+        <input type="text" class="form-control" name="org_code" placeholder="Enter your college/company code" />
+        <small class="text-muted">If provided, you will only see exams from this organization.</small>
+      </div>
+      <div class="row g-3 mb-3">
+        <div class="col-6">
+          <label class="form-label">Course</label>
+          <input type="text" class="form-control" name="course" required placeholder="B.Tech" />
+        </div>
+        <div class="col-6">
+          <label class="form-label">Department</label>
+          <select class="form-select" name="department" required>
+            <option value="">Select department</option>
+            <option>Computer Science</option>
+            <option>Information Technology</option>
+            <option>Electronics</option>
+            <option>Mechanical</option>
+            <option>Civil</option>
+          </select>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Semester</label>
+        <select class="form-select" name="semester" required>
+          <option value="">Select semester</option>
+          {% for s in ["Semester 1","Semester 2","Semester 3","Semester 4","Semester 5","Semester 6","Semester 7","Semester 8"] %}
+          <option>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Password</label>
+        <input type="password" class="form-control" name="password" required minlength="5" placeholder="Min 5 characters" />
+      </div>
+      <div class="mb-3">
+        <div class="face-note small-muted">
+          <i class="bi bi-arrow-right-circle me-1 text-primary"></i>After registering you'll capture your
+          <b>face using the webcam</b>. This face data is stored securely and used for identity
+          verification at every login and throughout exams.
+        </div>
+      </div>
+      <button class="btn btn-primary w-100" type="submit">
+        <i class="bi bi-person-plus me-1"></i> Create Account
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already registered? <a href="{{ url_for('auth.student_login') }}">Student Login</a>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('registerForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const form = this;
+  fetch(form.action, {
+    method: 'POST',
+    body: new FormData(form)
+  }).then(response => response.text()).then(html => {
+    if (html.includes('alert-danger')) {
+      document.open();
+      document.write(html);
+      document.close();
+    } else {
+      showSuccessModal('Registration Successful!', 'Account created. Redirecting to face capture...');
+      setTimeout(function() {
+        document.open();
+        document.write(html);
+        document.close();
+      }, 2000);
+    }
+  });
+});
+</script>
+{% endblock %}

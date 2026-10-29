@@ -1,0 +1,230 @@
+{% extends "student/base.html" %}
+{% block student_title %}Result{% endblock %}
+{% block head %}
+<style>
+  .result-card {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+  }
+  .big-check {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+  }
+  .stat-card {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(148, 163, 184, 0.1);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .stat-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+  }
+  .stat-card .value {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .confetti {
+    position: fixed;
+    width: 10px;
+    height: 10px;
+    background: #f0f;
+    animation: confetti-fall 3s ease-in-out infinite;
+  }
+  @keyframes confetti-fall {
+    0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  }
+</style>
+{% endblock %}
+
+{% block student_content %}
+{% if attempt.passed %}
+<div id="confetti-container"></div>
+{% endif %}
+
+<div class="panel mb-4 result-card" id="resultCard">
+  <div class="text-center mb-4">
+    <div class="big-check d-inline-flex mx-auto mb-2"
+         style="background:{{ 'rgba(34,197,94,.15)' if attempt.passed else 'rgba(239,68,68,.15)' }};color:{{ '#22c55e' if attempt.passed else '#ef4444' }}">
+      <i class="bi {{ 'bi-check2-circle' if attempt.passed else 'bi-x-circle' }}"></i>
+    </div>
+    <h3 class="fw-bold">{{ "🎉 Congratulations, you passed!" if attempt.passed else "Better luck next time." }}</h3>
+    <p class="small-muted mb-0">{{ exam.title }} &bull; {{ attempt.submitted_at.strftime("%d %b %Y %H:%M") if attempt.submitted_at }}</p>
+  </div>
+
+  <div class="row g-3 text-center">
+    <div class="col-6 col-md-3">
+      <div class="stat-card p-4 rounded-3">
+        <div class="value">{{ attempt.score }}</div>
+        <div class="label text-muted">Score</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card p-4 rounded-3">
+        <div class="value">{{ "%.1f"|format(attempt.percentage) }}%</div>
+        <div class="label text-muted">Percentage</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card p-4 rounded-3">
+        <div class="value" style="color:{{ '#22c55e' if attempt.passed else '#ef4444' }}">
+          {{ "PASS" if attempt.passed else "FAIL" }}
+        </div>
+        <div class="label text-muted">Result</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card p-4 rounded-3">
+        <div class="value" style="color:{{ '#22c55e' if attempt.behaviour_status=='Good' else ('#f59e0b' if attempt.behaviour_status=='Warning' else '#ef4444') }}">
+          {{ attempt.behaviour_status }}
+        </div>
+        <div class="label text-muted">Behaviour</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mt-4">
+    <div class="col-md-6">
+      <div class="d-flex justify-content-between p-4 rounded-3" style="background:#0f172a;border:1px solid rgba(148,163,184,0.1);">
+        <span class="small-muted">Cheating Score</span>
+        <strong class="text-primary">{{ attempt.cheating_score }} / 100</strong>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="d-flex justify-content-between p-4 rounded-3" style="background:#0f172a;border:1px solid rgba(148,163,184,0.1);">
+        <span class="small-muted">Exam Status</span>
+        <strong class="text-success">{{ attempt.status|title }}</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 mt-4 flex-wrap justify-content-center">
+    <a class="btn btn-primary px-4 py-2" href="{{ url_for('student.result_pdf', attempt_id=attempt.id) }}">
+      <i class="bi bi-file-earmark-pdf me-1"></i>Download PDF Report
+    </a>
+    <a class="btn btn-outline-light px-4 py-2" href="{{ url_for('student.result_excel', attempt_id=attempt.id) }}">
+      <i class="bi bi-file-earmark-excel me-1"></i>Excel Report
+    </a>
+    <a class="btn btn-outline-light px-4 py-2" href="{{ url_for('student.behaviour', attempt_id=attempt.id) }}">
+      <i class="bi bi-activity me-1"></i>View Behaviour Report
+    </a>
+  </div>
+
+  <div class="d-flex gap-2 mt-3 flex-wrap justify-content-center">
+    <a class="btn btn-outline-light px-4 py-2" href="{{ url_for('auth.home') }}">
+      <i class="bi bi-house me-1"></i>Back to Home Page
+    </a>
+    <a class="btn btn-outline-light px-4 py-2" href="{{ url_for('student.dashboard') }}">
+      <i class="bi bi-speedometer2 me-1"></i>Back to Dashboard
+    </a>
+  </div>
+</div>
+
+{% if violations %}
+<div class="panel">
+  <h5 class="section-title mb-3"><i class="bi bi-exclamation-triangle me-2 text-danger"></i>Suspicious Activity Report</h5>
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>#</th><th>Date / Time</th><th>Activity</th><th>Severity</th><th>Weight</th><th>Photo</th></tr></thead>
+      <tbody>
+        {% for v in violations %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ v.timestamp.strftime("%Y-%m-%d %H:%M") if v.timestamp }}</td>
+          <td>{{ v.message }}</td>
+          <td><span class="badge {{ 'text-bg-danger' if v.severity=='critical' else 'text-bg-warning' }}">{{ v.severity }}</span></td>
+          <td>{{ v.weight }}</td>
+          <td>
+            {% if v.screenshot %}
+            <button class="btn btn-sm btn-outline-light" onclick="showScreenshot('{{ v.screenshot[:100] }}...', '{{ v.message }}', '{{ v.screenshot }}')">
+              <i class="bi bi-camera"></i> View
+            </button>
+            {% else %}
+            <span class="text-muted">No photo</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="panel text-center">
+  <i class="bi bi-shield-check text-success" style="font-size:2rem;"></i>
+  <p class="small-muted mb-0 mt-2">No suspicious activity was recorded during this exam.</p>
+</div>
+{% endif %}
+
+<!-- Screenshot Modal -->
+<div class="modal fade" id="screenshotModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="screenshotModalTitle">Violation Photo</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center">
+        <img id="screenshotImage" src="" alt="Violation screenshot" style="max-width: 100%; max-height: 500px; border-radius: 8px;">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+{% if attempt.passed %}
+// Confetti animation for passed exams
+(function() {
+  const colors = ['#60a5fa', '#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6'];
+  const container = document.getElementById('confetti-container');
+  
+  function createConfetti() {
+    const confetti = document.createElement('div');
+    confetti.className = 'confetti';
+    confetti.style.left = Math.random() * 100 + 'vw';
+    confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+    confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+    confetti.style.animationDelay = Math.random() * 2 + 's';
+    container.appendChild(confetti);
+    
+    setTimeout(() => {
+      confetti.remove();
+    }, 5000);
+  }
+  
+  // Create confetti particles
+  for (let i = 0; i < 50; i++) {
+    setTimeout(createConfetti, i * 100);
+  }
+})();
+{% endif %}
+
+// Show screenshot in modal
+function showScreenshot(shortData, message, fullData) {
+  // Check if data already has data URL prefix
+  if (fullData.startsWith('data:')) {
+    document.getElementById('screenshotImage').src = fullData;
+  } else {
+    document.getElementById('screenshotImage').src = 'data:image/jpeg;base64,' + fullData;
+  }
+  document.getElementById('screenshotModalTitle').textContent = 'Violation: ' + message;
+  const modal = new bootstrap.Modal(document.getElementById('screenshotModal'));
+  modal.show();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,173 @@
+{% extends "student/base.html" %}
+{% block student_title %}Dashboard{% endblock %}
+
+{% block student_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+  <div>
+    <h3 class="mb-0">Hi, {{ student.full_name }}</h3>
+    <p class="small-muted mb-0">Welcome to your secure online examination area.</p>
+  </div>
+  <a class="btn btn-outline-light" href="{{ url_for('student.profile') }}"><i class="bi bi-person me-1"></i>View Profile</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-8">
+    <!-- College Exams Section -->
+    <div class="panel mb-3">
+      <h5 class="section-title mb-3"><i class="bi bi-mortarboard me-2 text-primary"></i>College Exams</h5>
+      {% if college_exams %}
+      <div class="row g-3">
+        {% for e in college_exams %}
+        {% set used = attempt_counts.get(e.id, 0) %}
+        {% set max_att = e.max_attempts if e.max_attempts else 3 %}
+        {% set exhausted = used >= max_att %}
+        {% set not_open_yet = e.start_date and now() < e.start_date %}
+        {% set closed = e.end_date and now() > e.end_date %}
+        {% set locked = exhausted or not_open_yet or closed %}
+        <div class="col-md-6">
+          <div class="home-card" style="{{ 'opacity:.65;' if locked }}">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+              <h6 class="mb-0">{{ e.title }}</h6>
+              {% if exhausted %}
+              <span class="badge text-bg-danger ms-2"><i class="bi bi-lock-fill me-1"></i>Max Attempts</span>
+              {% elif closed %}
+              <span class="badge text-bg-secondary ms-2"><i class="bi bi-calendar-x me-1"></i>Closed</span>
+              {% elif not_open_yet %}
+              <span class="badge text-bg-warning text-dark ms-2"><i class="bi bi-clock me-1"></i>Not Yet Open</span>
+              {% endif %}
+            </div>
+            <div class="small-muted mb-1">
+              {{ e.course }} &bull; {{ e.semester }} &bull;
+              {{ e.total_questions }} questions &bull; {{ e.duration_minutes }} min
+            </div>
+            <!-- Date window -->
+            {% if e.start_date or e.end_date %}
+            <div class="small-muted mb-1" style="font-size:.75rem;">
+              {% if e.start_date %}<i class="bi bi-calendar-check me-1 text-success"></i>Opens: {{ e.start_date.strftime('%d %b %Y %H:%M') }} UTC{% endif %}
+              {% if e.start_date and e.end_date %} &bull; {% endif %}
+              {% if e.end_date %}<i class="bi bi-calendar-x me-1 text-danger"></i>Closes: {{ e.end_date.strftime('%d %b %Y %H:%M') }} UTC{% endif %}
+            </div>
+            {% endif %}
+            <!-- Attempt counter -->
+            <div class="d-flex align-items-center gap-2 mb-2" style="font-size:.78rem;">
+              <span class="text-muted">Attempts:</span>
+              <span class="{{ 'text-danger fw-bold' if exhausted else 'text-success' }}">{{ used }} / {{ max_att }}</span>
+              <div class="progress flex-grow-1" style="height:5px;background:rgba(255,255,255,.1);">
+                <div class="progress-bar {{ 'bg-danger' if exhausted else 'bg-success' }}"
+                     style="width:{{ [[(used / max_att * 100), 0]|max, 100]|min }}%"></div>
+              </div>
+            </div>
+            <p class="small-muted">{{ e.description or "" }}</p>
+            {% if locked %}
+            <button class="btn btn-secondary btn-sm" disabled>
+              <i class="bi bi-lock me-1"></i>
+              {% if exhausted %}No Attempts Left{% elif closed %}Exam Closed{% else %}Not Open Yet{% endif %}
+            </button>
+            {% else %}
+            <a class="btn btn-primary btn-sm" href="{{ url_for('student.pre_exam', exam_id=e.id) }}">
+              <i class="bi bi-play me-1"></i>Start Exam
+            </a>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small-muted mb-0">No college exams are currently available.</p>
+      {% endif %}
+    </div>
+
+    <!-- Company Exams Section -->
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-building me-2 text-primary"></i>Company Exams</h5>
+      {% if company_exams %}
+      <div class="row g-3">
+        {% for e in company_exams %}
+        {% set used = attempt_counts.get(e.id, 0) %}
+        {% set max_att = e.max_attempts if e.max_attempts else 3 %}
+        {% set exhausted = used >= max_att %}
+        {% set not_open_yet = e.start_date and now() < e.start_date %}
+        {% set closed = e.end_date and now() > e.end_date %}
+        {% set locked = exhausted or not_open_yet or closed %}
+        <div class="col-md-6">
+          <div class="home-card" style="{{ 'opacity:.65;' if locked }}">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+              <h6 class="mb-0">{{ e.title }}</h6>
+              {% if exhausted %}
+              <span class="badge text-bg-danger ms-2"><i class="bi bi-lock-fill me-1"></i>Max Attempts</span>
+              {% elif closed %}
+              <span class="badge text-bg-secondary ms-2"><i class="bi bi-calendar-x me-1"></i>Closed</span>
+              {% elif not_open_yet %}
+              <span class="badge text-bg-warning text-dark ms-2"><i class="bi bi-clock me-1"></i>Not Yet Open</span>
+              {% endif %}
+            </div>
+            <div class="small-muted mb-1">
+              {{ e.course }} &bull; {{ e.semester }} &bull;
+              {{ e.total_questions }} questions &bull; {{ e.duration_minutes }} min
+            </div>
+            {% if e.start_date or e.end_date %}
+            <div class="small-muted mb-1" style="font-size:.75rem;">
+              {% if e.start_date %}<i class="bi bi-calendar-check me-1 text-success"></i>Opens: {{ e.start_date.strftime('%d %b %Y %H:%M') }} UTC{% endif %}
+              {% if e.start_date and e.end_date %} &bull; {% endif %}
+              {% if e.end_date %}<i class="bi bi-calendar-x me-1 text-danger"></i>Closes: {{ e.end_date.strftime('%d %b %Y %H:%M') }} UTC{% endif %}
+            </div>
+            {% endif %}
+            <div class="d-flex align-items-center gap-2 mb-2" style="font-size:.78rem;">
+              <span class="text-muted">Attempts:</span>
+              <span class="{{ 'text-danger fw-bold' if exhausted else 'text-success' }}">{{ used }} / {{ max_att }}</span>
+              <div class="progress flex-grow-1" style="height:5px;background:rgba(255,255,255,.1);">
+                <div class="progress-bar {{ 'bg-danger' if exhausted else 'bg-success' }}"
+                     style="width:{{ [[(used / max_att * 100), 0]|max, 100]|min }}%"></div>
+              </div>
+            </div>
+            <p class="small-muted">{{ e.description or "" }}</p>
+            {% if locked %}
+            <button class="btn btn-secondary btn-sm" disabled>
+              <i class="bi bi-lock me-1"></i>
+              {% if exhausted %}No Attempts Left{% elif closed %}Exam Closed{% else %}Not Open Yet{% endif %}
+            </button>
+            {% else %}
+            <a class="btn btn-primary btn-sm" href="{{ url_for('student.pre_exam', exam_id=e.id) }}">
+              <i class="bi bi-play me-1"></i>Start Exam
+            </a>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small-muted mb-0">No company exams are currently available.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="stat-card mb-3">
+      <div class="icon" style="background:rgba(34,197,94,0.18);color:#22c55e;"><i class="bi bi-patch-check"></i></div>
+      <div class="value">{{ attempts|selectattr('passed', 'equalto', true)|list|length }}</div>
+      <div class="label">Exams Passed</div>
+    </div>
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-clock-history me-2 text-primary"></i>Recent Results</h5>
+      {% if attempts %}
+        {% for a in attempts[:5] %}
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary">
+          <div>
+            <div class="small">{{ a.exam.title }}</div>
+            <div class="small-muted" style="font-size:.75rem;">{{ a.started_at.strftime("%Y-%m-%d %H:%M") }}</div>
+          </div>
+          <div class="text-end">
+            <span class="badge {% if a.passed %}text-bg-success{% else %}text-bg-danger{% endif %}">
+              {{ "%.1f"|format(a.percentage) }}%
+            </span>
+            <div class="small-muted" style="font-size:.72rem;">{{ a.status }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <p class="small-muted mb-0">No results yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

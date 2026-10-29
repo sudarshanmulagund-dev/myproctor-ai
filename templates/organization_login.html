@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Organization Login | AI Proctoring System{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="brand">
+      <div class="logo"><i class="bi bi-building"></i></div>
+      <div>
+        <h1>AI Proctoring System</h1>
+        <div class="badge">Organization Login</div>
+      </div>
+    </div>
+    <p class="subtitle">Log in with your Email and Password to manage exams.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="post" id="orgLoginForm">
+      <div class="mb-3">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-control" name="email" required placeholder="contact@organization.com" autocomplete="email" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Password</label>
+        <div class="input-group">
+          <input type="password" class="form-control" name="password" id="password" required placeholder="Enter your password" autocomplete="current-password" />
+          <button type="button" class="btn btn-outline-light" id="togglePass"><i class="bi bi-eye"></i></button>
+        </div>
+      </div>
+      <button class="btn btn-primary w-100" type="submit"><i class="bi bi-box-arrow-in-right me-1"></i> Sign In</button>
+    </form>
+
+    <div class="auth-footer">
+      <div class="mb-2">
+        <a href="{{ url_for('auth.organization_forgot_password') }}" class="text-decoration-none">Forgot Password?</a>
+      </div>
+      <div class="mb-2">
+        <a href="{{ url_for('auth.register_organization') }}" class="text-decoration-none">Register your organization</a>
+      </div>
+      <a href="{{ url_for('auth.home') }}">Back to Home</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var pass = document.getElementById("password");
+  document.getElementById("togglePass").addEventListener("click", function () {
+    var hidden = pass.type === "password";
+    pass.type = hidden ? "text" : "password";
+    this.innerHTML = hidden ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+  });
+})();
+
+document.getElementById('orgLoginForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const form = this;
+  fetch(form.action, {
+    method: 'POST',
+    body: new FormData(form)
+  }).then(response => response.text()).then(html => {
+    if (html.includes('alert-danger')) {
+      document.open();
+      document.write(html);
+      document.close();
+    } else {
+      showSuccessModal('Login Successful!', 'Welcome to Organization Dashboard. Redirecting...', '/organization/dashboard');
+    }
+  });
+});
+</script>
+{% endblock %}

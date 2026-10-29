@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Student Login | AI Proctoring System{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="brand">
+      <div class="logo">AI</div>
+      <div>
+        <h1>AI Proctoring System</h1>
+        <div class="badge">Student Login</div>
+      </div>
+    </div>
+    <p class="subtitle">Log in with your Student ID, Password and Face Verification.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <div id="alertBox"></div>
+
+    <form method="post" id="loginForm">
+      <div class="mb-3">
+        <label class="form-label">Student ID</label>
+        <input type="text" class="form-control" name="student_id" id="student_id" required placeholder="e.g. STU0001" autocomplete="username" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Password</label>
+        <div class="input-group">
+          <input type="password" class="form-control" name="password" id="password" required placeholder="Enter your password" autocomplete="current-password" />
+          <button type="button" class="btn btn-outline-light" id="togglePass"><i class="bi bi-eye"></i></button>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Exam Code (Optional)</label>
+        <input type="text" class="form-control" name="exam_code" id="exam_code" placeholder="Enter exam code if provided" />
+        <small class="text-muted">If provided, you will only see exams with this code.</small>
+      </div>
+      <button class="btn btn-primary w-100" type="submit"><i class="bi bi-box-arrow-in-right me-1"></i> Sign In</button>
+    </form>
+
+    {# ------- face verification step (shown only when account has face data) ------- #}
+    {% if need_face and student %}
+    <input type="hidden" id="faceStudentId" value="{{ student.student_id }}" />
+    <hr class="border-secondary my-4" />
+    <div class="text-center mb-3">
+      <h6>Face Verification</h6>
+      <p class="small-muted">Your identity must be verified to complete login.</p>
+    </div>
+    <div class="cam-box mb-2 mx-auto" style="max-width:280px;">
+      <video id="cam" width="100%" muted playsinline></video>
+    </div>
+    <button class="btn btn-primary w-100 mt-2" id="verifyFaceBtn" disabled>
+      <i class="bi bi-shield-check me-1"></i> Verify My Face
+    </button>
+    {% endif %}
+
+    <div class="auth-footer">
+      <div class="mb-2">
+        <a href="{{ url_for('auth.forgot_password') }}" class="text-decoration-none">Forgot Password?</a>
+      </div>
+      New student? <a href="{{ url_for('auth.register') }}">Register here</a>
+    </div>
+  </div>
+</div>
+
+{% if need_face and student %}
+<script src="{{ url_for('static', filename='js/face_capture.js') }}"></script>
+<script>
+(function () {
+  console.log("Face verification script loaded");
+  
+  var video = document.getElementById("cam");
+  var verifyBtn = document.getElementById("verifyFaceBtn");
+  var alertBox = document.getElementById("alertBox");
+  var studentId = document.getElementById("faceStudentId").value;
+
+  function showAlert(msg, type) {
+    alertBox.innerHTML = '<div class="alert alert-' + type + '">' + msg + '</div>';
+  }
+
+  // Check if FaceCapture is loaded
+  if (typeof FaceCapture === 'undefined') {
+    showAlert("Error: FaceCapture library not loaded. Please refresh the page.", "danger");
+    console.error("FaceCapture is not defined");
+    return;
+  }
+
+  // Check browser support
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showAlert("Your browser does not support camera access. Please use Chrome, Firefox, or Edge.", "danger");
+    console.error("Browser does not support getUserMedia");
+    return;
+  }
+
+  FaceCapture.start(video).then(function () {
+    console.log("Camera started for face verification");
+    verifyBtn.disabled = false;
+    showAlert("Camera started. Look straight at the camera and press <b>Verify My Face</b>.", "info");
+  }).catch(function (e) {
+    console.error("Camera start error:", e);
+    showAlert("Camera access denied. Please allow webcam permissions and refresh the page. <br><small>Error: " + e.message + "</small>", "danger");
+    // Try to enable button anyway for testing
+    verifyBtn.disabled = false;
+  });
+
+  verifyBtn.addEventListener("click", function () {
+    console.log("Verify face button clicked");
+    verifyBtn.disabled = true;
+    verifyBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Verifying...';
+    
+    try {
+      var image = FaceCapture.snapshot(video);
+      console.log("Image captured for verification, length:", image.length);
+
+      FaceCapture.submit("{{ url_for('api.face_verify') }}", { student_id: studentId, image: image })
+        .then(function (res) {
+          console.log("Face verification response:", res);
+          console.log("Response ok:", res.ok, "Error:", res.error);
+          if (res.ok) {
+            return FaceCapture.submit("{{ url_for('auth.student_login_complete') }}", { student_id: studentId });
+          }
+          // Show the error message from the server and stop
+          showAlert(res.error || "Face verification failed.", "danger");
+          verifyBtn.disabled = false;
+          verifyBtn.innerHTML = '<i class="bi bi-shield-check me-1"></i>Verify My Face';
+          return Promise.reject(res.error || "Face verification failed.");
+        })
+        .then(function (complete) {
+          console.log("Login complete response:", complete);
+          showSuccessModal("Login Successful!", "Identity verified. Redirecting to dashboard...", complete.redirect || "/student/dashboard");
+        })
+        .catch(function (e) {
+          console.error("Verification error:", e);
+          // Error already shown in the then block, just re-enable button
+          verifyBtn.disabled = false;
+          verifyBtn.innerHTML = '<i class="bi bi-shield-check me-1"></i>Verify My Face';
+        });
+    } catch (e) {
+      console.error("Capture error:", e);
+      showAlert("Error capturing image. Please try again.", "danger");
+      verifyBtn.disabled = false;
+      verifyBtn.innerHTML = '<i class="bi bi-shield-check me-1"></i>Verify My Face';
+    }
+  });
+})();
+</script>
+{% endif %}
+
+<script>
+(function () {
+  var pass = document.getElementById("password");
+  document.getElementById("togglePass").addEventListener("click", function () {
+    var hidden = pass.type === "password";
+    pass.type = hidden ? "text" : "password";
+    this.innerHTML = hidden ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+  });
+})();
+</script>
+{% endblock %}

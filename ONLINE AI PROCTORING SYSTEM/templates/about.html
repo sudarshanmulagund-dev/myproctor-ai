@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}About | AI Proctoring System{% endblock %}
+
+{% block content %}
+<nav class="navbar navbar-expand-lg navbar-dash">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('auth.home') }}">
+      <div class="logo" style="width:36px;height:36px;font-size:16px;">AI</div>
+      <span>AI Proctoring System</span>
+    </a>
+    <div class="d-flex align-items-center gap-2">
+      <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.home') }}">Home</a>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-5">
+  <h2 class="mb-4"><i class="bi bi-info-circle me-2 text-primary"></i>About the System</h2>
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="panel">
+        <h5 class="section-title mb-3">Overview</h5>
+        <p class="text-muted-2">
+          The <b>Online AI Proctoring System</b> provides secure, automated online examinations.
+          Students register with their details and capture a face image which is stored for
+          verification. Every exam is monitored in real time using the webcam and microphone.
+        </p>
+        <p class="text-muted-2">
+          The AI engine detects faces, verifies the identity of the logged-in student, watches
+          for multiple faces, tracks eye gaze and head movement, and monitors the microphone
+          for speech. Browser-level checks catch tab switching, fullscreen exit and minimising.
+        </p>
+        <p class="text-muted-2 mb-0">
+          A <b>strict proctoring policy</b> is enforced with specific limits: max 5 attempts for looking outside the screen, max 2 attempts for minimizing/switching tabs, and max 2 attempts for using a phone. Exceeding any of these limits automatically cancels the exam. All suspicious activity is logged, a cheating score is calculated, and administrators receive full reports in PDF and Excel.
+        </p>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="panel mb-3">
+        <h5 class="section-title mb-3">Technology Stack</h5>
+        <ul class="list-unstyled small-muted">
+          <li class="mb-2"><i class="bi bi-check2-circle me-1" style="color:#22c55e;"></i> Frontend: HTML, CSS, Bootstrap, JavaScript</li>
+          <li class="mb-2"><i class="bi bi-check2-circle me-1" style="color:#22c55e;"></i> Backend: Python Flask</li>
+          <li class="mb-2"><i class="bi bi-check2-circle me-1" style="color:#22c55e;"></i> Database: MySQL (SQLite fallback)</li>
+          <li class="mb-2"><i class="bi bi-check2-circle me-1" style="color:#22c55e;"></i> Computer Vision: OpenCV, MediaPipe</li>
+          <li class="mb-2"><i class="bi bi-check2-circle me-1" style="color:#22c55e;"></i> Face Recognition: OpenCV LBPH</li>
+          <li class="mb-2"><i class="bi bi-check2-circle me-1" style="color:#22c55e;"></i> Voice: SpeechRecognition + PyAudio</li>
+          <li class="mb-2"><i class="bi bi-check2-circle me-1" style="color:#22c55e;"></i> Charts: Chart.js</li>
+          <li class="mb-2"><i class="bi bi-check2-circle me-1" style="color:#22c55e;"></i> Reports: ReportLab, OpenPyXL</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

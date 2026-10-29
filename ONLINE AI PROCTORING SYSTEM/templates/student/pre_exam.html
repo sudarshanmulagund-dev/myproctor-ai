@@ -1,0 +1,142 @@
+{% extends "student/base.html" %}
+{% block student_title %}Exam Instructions{% endblock %}
+
+{% block student_content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-rules me-2 text-primary"></i>Pre-Exam Rules &amp; Instructions</h5>
+      <p class="small-muted">
+        Exam: <strong>{{ exam.title }}</strong> &bull; {{ exam.course }} /
+        {{ exam.semester }} &bull; <strong>{{ exam.total_questions }}</strong>
+        questions &bull; <strong>{{ exam.duration_minutes }}</strong> minutes
+      </p>
+      <ul class="list-unstyled small-muted">
+        <li class="mb-2"><i class="bi bi-1-circle me-2 text-primary"></i>Keep your face visible throughout the examination.</li>
+        <li class="mb-2"><i class="bi bi-2-circle me-2 text-primary"></i>Only one student should be present in front of the camera.</li>
+        <li class="mb-2"><i class="bi bi-3-circle me-2 text-primary"></i>Do not switch tabs or open other applications.</li>
+        <li class="mb-2"><i class="bi bi-4-circle me-2 text-primary"></i>Do not exit fullscreen mode.</li>
+        <li class="mb-2"><i class="bi bi-5-circle me-2 text-primary"></i>Do not look away from the screen frequently.</li>
+        <li class="mb-2"><i class="bi bi-6-circle me-2 text-primary"></i>Do not talk during the examination.</li>
+        <li class="mb-2"><i class="bi bi-7-circle me-2 text-primary"></i>Do not use mobile phones or study materials.</li>
+        <li class="mb-2"><i class="bi bi-8-circle me-2 text-primary"></i>Any suspicious activity may lead to warnings or exam cancellation.</li>
+      </ul>
+      <div class="alert alert-warning small mb-0 mt-2">
+        <strong>Strict Proctoring Policy:</strong>
+        <br />• Max 5 attempts of looking outside the screen.
+        <br />• Max 2 attempts of minimizing the browser window or switching tabs.
+        <br />• Max 2 attempts of phone detection.
+        <br />Exceeding these limits will automatically cancel and submit your exam.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-pc-display me-2 text-primary"></i>System Checks</h5>
+      <div id="checks"></div>
+      <hr class="border-secondary" />
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="agreeRules" disabled />
+        <label class="form-check-label text-muted-2" for="agreeRules">
+          I have read and agree to the exam rules.
+        </label>
+      </div>
+      <button class="btn btn-primary w-100" id="startBtn" disabled>
+        <i class="bi bi-play-fill me-1"></i>Start Exam
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var checksBox = document.getElementById("checks");
+  var agree = document.getElementById("agreeRules");
+  var startBtn = document.getElementById("startBtn");
+  var status = { camera: false, mic: false, internet: false, fullscreen: false };
+  var examId = {{ exam.id }};
+  var running = false;
+
+  function render() {
+    var allOk = status.camera && status.internet;  // mic/fullscreen optional per browser
+    var rows = [
+      ["camera", "Webcam Permission", status.camera],
+      ["mic", "Microphone Permission", status.mic],
+      ["internet", "Internet Connection", status.internet],
+      ["fullscreen", "Fullscreen Mode", status.fullscreen],
+    ];
+    var html = rows.map(function (r) {
+      var icon = r[2] ? "check-circle-fill rule-check-ok" : "circle rule-check-fail";
+      var state = r[2] ? "Detected" : "Pending";
+      return '<div class="d-flex justify-content-between align-items-center py-1 border-bottom">' +
+        '<span class="small"><i class="bi bi-' + icon + ' me-2"></i>' + r[1] + '</span>' +
+        '<span class="small ' + (r[2] ? "text-muted-2" : "text-muted-2") + '">' + state + '</span></div>';
+    }).join("");
+    checksBox.innerHTML = html;
+
+    var requiredOk = status.camera && status.internet;
+    var canStart = requiredOk && agree.checked && !running;
+    startBtn.disabled = !canStart;
+    agree.disabled = !requiredOk;
+  }
+
+  // camera
+  navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+    .then(function (s) { status.camera = true; render(); s.getTracks().forEach(function (t) { t.stop(); }); })
+    .catch(function () { status.camera = false; render(); });
+
+  // microphone
+  navigator.mediaDevices.getUserMedia({ video: false, audio: true })
+    .then(function (s) { status.mic = true; render(); s.getTracks().forEach(function (t) { t.stop(); }); })
+    .catch(function () { status.mic = false; render(); });
+
+  // internet
+  render();
+  function checkInternet() {
+    status.internet = navigator.onLine;
+    render();
+  }
+  window.addEventListener("online", function () { status.internet = true; render(); });
+  window.addEventListener("offline", function () { status.internet = false; render(); });
+  checkInternet();
+
+  // fullscreen
+  document.addEventListener("fullscreenchange", function () {
+    status.fullscreen = !!document.fullscreenElement;
+    render();
+  });
+
+  agree.addEventListener("change", render);
+
+  startBtn.addEventListener("click", function () {
+    if (!document.fullscreenElement) {
+      try { document.documentElement.requestFullscreen(); } catch (e) {}
+    }
+    running = true;
+    startBtn.disabled = true;
+    startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Preparing exam...';
+    fetch("/api/exam/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ exam_id: examId })
+    }).then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res.ok) {
+          window.location.href = "/student/exam/" + res.attempt_id;
+        } else {
+          alert(res.error || "Could not start exam.");
+          running = false;
+          startBtn.disabled = false;
+          startBtn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Start Exam';
+        }
+      })
+      .catch(function () { alert("Network error."); running = false; startBtn.disabled = false; });
+  });
+
+  render();
+})();
+</script>
+{% endblock %}

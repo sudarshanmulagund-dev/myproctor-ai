@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Verify OTP{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card shadow-lg mt-5">
+                <div class="card-body p-4">
+                    <h3 class="text-center mb-4">
+                        <i class="bi bi-shield-check"></i> Verify OTP
+                    </h3>
+                    <p class="text-center text-muted mb-4">
+                        Enter the 6-digit verification code sent to your phone via SMS.
+                    </p>
+                    
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                                    {{ message }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+                    
+                    {% if dev_otp %}
+                    <div class="alert alert-info">
+                        <strong>Development Mode:</strong> Your OTP is <code>{{ dev_otp }}</code>
+                    </div>
+                    {% endif %}
+                    
+                    <form method="POST" action="{{ url_for('auth.verify_otp') }}" id="otpForm">
+                        <div class="mb-4">
+                            <label class="form-label text-center d-block mb-3">Enter 6-digit OTP</label>
+                            <div class="d-flex justify-content-center gap-2">
+                                <input type="text" class="form-control otp-input" name="d0" maxlength="1" 
+                                       pattern="[0-9]" inputmode="numeric" required autofocus>
+                                <input type="text" class="form-control otp-input" name="d1" maxlength="1" 
+                                       pattern="[0-9]" inputmode="numeric" required>
+                                <input type="text" class="form-control otp-input" name="d2" maxlength="1" 
+                                       pattern="[0-9]" inputmode="numeric" required>
+                                <input type="text" class="form-control otp-input" name="d3" maxlength="1" 
+                                       pattern="[0-9]" inputmode="numeric" required>
+                                <input type="text" class="form-control otp-input" name="d4" maxlength="1" 
+                                       pattern="[0-9]" inputmode="numeric" required>
+                                <input type="text" class="form-control otp-input" name="d5" maxlength="1" 
+                                       pattern="[0-9]" inputmode="numeric" required>
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-check-circle"></i> Verify OTP
+                            </button>
+                        </div>
+                    </form>
+                    
+                    <div class="text-center mt-4">
+                        <a href="{{ url_for('auth.forgot_password') }}" class="text-decoration-none">
+                            <i class="bi bi-arrow-counterclockwise"></i> Resend OTP
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.otp-input {
+    width: 50px;
+    height: 50px;
+    text-align: center;
+    font-size: 24px;
+    font-weight: bold;
+    border: 2px solid #dee2e6;
+    border-radius: 8px;
+}
+
+.otp-input:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+    outline: none;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const inputs = document.querySelectorAll('.otp-input');
+    
+    inputs.forEach((input, index) => {
+        input.addEventListener('input', function(e) {
+            // Move to next input if value is entered
+            if (this.value.length === 1 && index < inputs.length - 1) {
+                inputs[index + 1].focus();
+            }
+        });
+        
+        input.addEventListener('keydown', function(e) {
+            // Move to previous input on backspace
+            if (e.key === 'Backspace' && this.value.length === 0 && index > 0) {
+                inputs[index - 1].focus();
+            }
+        });
+        
+        // Handle paste
+        input.addEventListener('paste', function(e) {
+            e.preventDefault();
+            const pasteData = e.clipboardData.getData('text').slice(0, 6);
+            pasteData.split('').forEach((char, i) => {
+                if (inputs[i] && /\d/.test(char)) {
+                    inputs[i].value = char;
+                }
+            });
+            // Focus the next empty input or the last one
+            const nextEmpty = Array.from(inputs).find(inp => inp.value === '');
+            if (nextEmpty) {
+                nextEmpty.focus();
+            } else {
+                inputs[inputs.length - 1].focus();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

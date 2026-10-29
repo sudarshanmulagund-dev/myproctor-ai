@@ -1,0 +1,308 @@
+{% extends "admin/base.html" %}
+
+{% block admin_title %}{{ branch }} Activity Logs{% endblock %}
+
+{% block admin_content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+
+    <div>
+        <h3 class="mb-1 text-white fw-bold">
+            <i class="bi bi-building text-info me-2"></i>
+            {{ branch }} Activity Logs
+        </h3>
+        <p class="text-muted mb-0 small">
+            Activity logs and violations grouped by semester for {{ branch }} department
+        </p>
+    </div>
+
+    <a href="{{ url_for('admin.logs') }}" class="btn btn-outline-light btn-sm">
+        <i class="bi bi-arrow-left me-1"></i>
+        Back to All Branches
+    </a>
+
+</div>
+
+
+<!-- FILTER BAR FOR SEMESTER & SEARCH -->
+<div class="panel mb-4 p-3 style-glass" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;">
+
+    <div class="row g-3 align-items-end">
+
+        <!-- Semester Filter -->
+        <div class="col-12 col-md-6">
+            <label class="form-label text-white small fw-semibold">
+                <i class="bi bi-mortarboard me-1 text-warning"></i> Filter by Semester:
+            </label>
+            <select id="semesterFilter" class="form-select bg-dark text-white border-secondary" onchange="filterSemesters()">
+                <option value="">All Semesters in {{ branch }}</option>
+                {% for sem in semester_groups.keys() %}
+                <option value="{{ sem }}">{{ sem }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Search -->
+        <div class="col-12 col-md-6">
+            <label class="form-label text-white small fw-semibold">
+                <i class="bi bi-search me-1 text-primary"></i> Search Student:
+            </label>
+            <div class="input-group">
+                <input
+                    type="text"
+                    id="semesterSearch"
+                    class="form-control bg-dark text-white border-secondary"
+                    placeholder="Search student ID, name, or semester..."
+                    onkeyup="filterSemesters()"
+                >
+                <button class="btn btn-outline-secondary" type="button" onclick="clearFilters()">
+                    <i class="bi bi-x-circle"></i> Clear
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- SEMESTER FOLDERS -->
+{% if semester_groups %}
+
+<div id="semesterList">
+
+{% for semester, students in semester_groups.items() %}
+
+{% if students %}
+
+<div class="semester-folder mb-4" data-semester="{{ semester|lower }}">
+
+    <div class="semester-header" onclick="toggleSemester(this)">
+        <div class="d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center">
+                <div class="semester-icon me-3">
+                    <i class="bi bi-folder2-open text-warning"></i>
+                </div>
+                <div>
+                    <div class="semester-name">{{ semester }}</div>
+                    <div class="semester-count">
+                        {{ students|length }} Student{% if students|length != 1 %}s{% endif %} with violations
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <a href="{{ url_for('admin.logs_semester', branch=branch, semester=semester) }}" class="btn btn-sm btn-outline-info" onclick="event.stopPropagation();">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Open Semester Logs
+                </a>
+                <i class="bi bi-chevron-right semester-chevron"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="student-list" style="display: block;">
+        <div class="row g-2">
+            {% for s_id, s_data in students.items() %}
+            {% set student = s_data.student %}
+            {% set violations = s_data.violations %}
+            <div class="col-12 col-md-6 col-lg-4 student-card-container" data-student="{{ student.student_id|lower }} {{ student.full_name|lower }} {{ semester|lower }}">
+                <div class="student-folder p-3 h-100 position-relative">
+                    <a href="{{ url_for('admin.logs_student', student_id=student.id) }}" class="student-link text-decoration-none">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center">
+                                <div class="student-folder-icon me-3">
+                                    <i class="bi bi-person-fill-exclamation text-danger"></i>
+                                </div>
+                                <div>
+                                    <div class="student-id">{{ student.student_id }}</div>
+                                    <div class="student-name">{{ student.full_name }}</div>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge text-bg-danger fs-6 mb-1">
+                                    {{ violations|length }} Violation{% if violations|length != 1 %}s{% endif %}
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+
+{% endif %}
+
+{% endfor %}
+
+</div>
+
+{% else %}
+
+<div class="panel text-center p-5">
+    <i class="bi bi-shield-check fs-1 text-success"></i>
+    <h5 class="mt-3">No suspicious activity logged for {{ branch }}.</h5>
+</div>
+
+{% endif %}
+
+
+<style>
+.semester-folder {
+    border-radius: 12px;
+    background: rgba(30, 45, 70, 0.9);
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    overflow: hidden;
+}
+
+.semester-header {
+    padding: 16px 20px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.1));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.semester-header:hover {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(139, 92, 246, 0.2));
+}
+
+.semester-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(251, 191, 36, 0.2);
+    color: #fbbf24;
+    font-size: 20px;
+}
+
+.semester-name {
+    font-weight: 700;
+    font-size: 16px;
+    color: #ffffff;
+}
+
+.semester-count {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 13px;
+    margin-top: 3px;
+}
+
+.semester-chevron {
+    transition: 0.3s;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 18px;
+}
+
+.semester-chevron.rotated {
+    transform: rotate(-90deg);
+}
+
+.student-list {
+    padding: 15px;
+}
+
+.student-folder {
+    border-radius: 10px;
+    transition: 0.2s ease;
+    background: rgba(20, 35, 60, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.student-folder:hover {
+    transform: translateY(-2px);
+    background: rgba(30, 50, 80, 0.95);
+    border-color: rgba(239, 68, 68, 0.4);
+}
+
+.student-card-container.hidden-folder {
+    display: none !important;
+}
+
+.student-link {
+    color: inherit;
+    display: block;
+}
+
+.student-folder-icon {
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+    font-size: 18px;
+}
+
+.student-id {
+    font-weight: 700;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+.student-name {
+    margin-top: 3px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 13px;
+}
+</style>
+
+
+<script>
+function toggleSemester(header) {
+    const studentList = header.nextElementSibling;
+    const chevron = header.querySelector('.semester-chevron');
+    
+    if (studentList.style.display === 'none') {
+        studentList.style.display = 'block';
+        chevron.classList.remove('rotated');
+    } else {
+        studentList.style.display = 'none';
+        chevron.classList.add('rotated');
+    }
+}
+
+function clearFilters() {
+    document.getElementById("semesterFilter").value = "";
+    document.getElementById("semesterSearch").value = "";
+    filterSemesters();
+}
+
+function filterSemesters() {
+    const semVal = document.getElementById("semesterFilter").value.toLowerCase().trim();
+    const searchVal = document.getElementById("semesterSearch").value.toLowerCase().trim();
+
+    document.querySelectorAll(".student-card-container").forEach(function(card) {
+        const studentInfo = card.getAttribute("data-student") || "";
+
+        let matchSem = !semVal || studentInfo.includes(semVal);
+        let matchSearch = !searchVal || studentInfo.includes(searchVal);
+
+        if (matchSem && matchSearch) {
+            card.classList.remove("hidden-folder");
+        } else {
+            card.classList.add("hidden-folder");
+        }
+    });
+
+    document.querySelectorAll(".semester-folder").forEach(function(folder) {
+        const hasVisible = folder.querySelector(".student-card-container:not(.hidden-folder)");
+        const semName = (folder.getAttribute("data-semester") || "").toLowerCase();
+        let matchSemSelect = !semVal || semName === semVal;
+
+        if (hasVisible && matchSemSelect) {
+            folder.style.display = "block";
+        } else {
+            folder.style.display = "none";
+        }
+    });
+}
+</script>
+
+{% endblock %}

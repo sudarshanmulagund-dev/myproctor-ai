@@ -1,0 +1,89 @@
+{% extends "student/base.html" %}
+{% block student_title %}Activity Logs{% endblock %}
+
+{% block student_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+  <div>
+    <h3 class="mb-0">Activity Logs</h3>
+    <p class="small-muted mb-0">All suspicious activities recorded during your exams</p>
+  </div>
+  <a class="btn btn-outline-light" href="{{ url_for('student.dashboard') }}">
+    <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+  </a>
+</div>
+
+{% if violations %}
+<div class="panel">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Date / Time</th>
+          <th>Exam</th>
+          <th>Activity</th>
+          <th>Severity</th>
+          <th>Weight</th>
+          <th>Photo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in violations %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ v.timestamp.strftime("%Y-%m-%d %H:%M:%S") if v.timestamp }}</td>
+          <td>{{ v.attempt.exam.title if v.attempt and v.attempt.exam else '-' }}</td>
+          <td>{{ v.message }}</td>
+          <td><span class="badge {{ 'text-bg-danger' if v.severity=='critical' else 'text-bg-warning' }}">{{ v.severity }}</span></td>
+          <td>{{ v.weight }}</td>
+          <td>
+            {% if v.screenshot %}
+            <button class="btn btn-sm btn-outline-light" onclick="showScreenshot('{{ v.screenshot[:100] }}...', '{{ v.message }}', '{{ v.screenshot }}')">
+              <i class="bi bi-camera"></i> View
+            </button>
+            {% else %}
+            <span class="text-muted">No photo</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="panel text-center">
+  <i class="bi bi-shield-check text-success" style="font-size:3rem;"></i>
+  <p class="small-muted mb-0 mt-3">No suspicious activity recorded. Good job!</p>
+</div>
+{% endif %}
+
+<!-- Screenshot Modal -->
+<div class="modal fade" id="screenshotModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="screenshotModalTitle">Violation Photo</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center">
+        <img id="screenshotImage" src="" alt="Violation screenshot" style="max-width: 100%; max-height: 500px; border-radius: 8px;">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Show screenshot in modal
+function showScreenshot(shortData, message, fullData) {
+  if (fullData.startsWith('data:')) {
+    document.getElementById('screenshotImage').src = fullData;
+  } else {
+    document.getElementById('screenshotImage').src = 'data:image/jpeg;base64,' + fullData;
+  }
+  document.getElementById('screenshotModalTitle').textContent = 'Violation: ' + message;
+  const modal = new bootstrap.Modal(document.getElementById('screenshotModal'));
+  modal.show();
+}
+</script>
+{% endblock %}

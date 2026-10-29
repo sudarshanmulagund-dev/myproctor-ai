@@ -1,0 +1,87 @@
+{% extends "organization/base.html" %}
+{% block org_title %}Shortlist Students{% endblock %}
+
+{% block org_content %}
+<h4 class="mb-4"><i class="bi bi-person-x me-2 text-primary"></i>Shortlist Students</h4>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-upload me-2 text-primary"></i>Upload Shortlist</h5>
+      <form method="post" enctype="multipart/form-data">
+        <div class="mb-3">
+          <label class="form-label">Select File (Excel or CSV)</label>
+          <input type="file" class="form-control" name="file" accept=".xlsx,.xls,.csv" required />
+          <small class="text-muted">File should contain columns: USN/Roll, Name, Reason</small>
+        </div>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-upload me-1"></i>Upload & Process</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel">
+      <h5 class="section-title mb-3"><i class="bi bi-plus-circle me-2 text-primary"></i>Add Single Student</h5>
+      <form method="post" action="{{ url_for('organization.shortlist_add') }}">
+        <div class="mb-3">
+          <label class="form-label">USN / Roll Number</label>
+          <input type="text" class="form-control" name="student_usn" placeholder="e.g., 1MS20CS001" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Student Name</label>
+          <input type="text" class="form-control" name="student_name" placeholder="e.g. John Doe" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Reason</label>
+          <select class="form-select" name="reason" required>
+            <option value="">Select reason</option>
+            <option value="Attendance < 60%">Attendance < 60%</option>
+            <option value="Not registered for exam">Not registered for exam</option>
+            <option value="Fee not paid">Fee not paid</option>
+            <option value="Disciplinary action">Disciplinary action</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg me-1"></i>Add to Shortlist</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h5 class="section-title mb-3"><i class="bi bi-list-check me-2 text-primary"></i>Shortlisted Students</h5>
+  <div class="table-responsive">
+    <table class="table table-dark table-hover">
+      <thead>
+        <tr>
+          <th>USN / Roll</th>
+          <th>Name</th>
+          <th>Student ID</th>
+          <th>Reason</th>
+          <th>Added On</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in shortlists %}
+        <tr>
+          <td>{{ item.student_usn or '-' }}</td>
+          <td>{{ item.student_name or (item.student.full_name if item.student else '-') }}</td>
+          <td>{{ item.student.student_id if item.student else '-' }}</td>
+          <td>{{ item.reason }}</td>
+          <td>{{ item.created_at.strftime('%Y-%m-%d') if item.created_at else '-' }}</td>
+          <td>
+            <form method="post" action="{{ url_for('organization.shortlist_remove', id=item.id) }}" class="d-inline">
+              <button class="btn btn-sm btn-danger" type="submit"><i class="bi bi-trash"></i> Remove</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center text-muted">No students shortlisted.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

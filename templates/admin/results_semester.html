@@ -1,0 +1,302 @@
+{% extends "admin/base.html" %}
+
+{% block admin_title %}{{ branch }} - {{ semester }} Results & Topper{% endblock %}
+
+{% block admin_content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+
+    <div>
+        <h3 class="mb-1 text-white fw-bold">
+            <i class="bi bi-building text-info me-2"></i>
+            {{ branch }} - {{ semester }} Results
+        </h3>
+        <p class="text-muted mb-0 small">
+            Student exam results and semester toppers
+        </p>
+    </div>
+
+    <div>
+        <a href="{{ url_for('admin.results_branch', branch=branch) }}" class="btn btn-outline-light btn-sm me-2">
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to {{ branch }}
+        </a>
+        <a href="{{ url_for('admin.results') }}" class="btn btn-outline-light btn-sm">
+            <i class="bi bi-grid me-1"></i>
+            All Branches
+        </a>
+    </div>
+
+</div>
+
+<!-- SEMESTER TOPPER SPOTLIGHT -->
+{% if semester_topper %}
+<div class="card mb-4 border-0 shadow" style="background: linear-gradient(135deg, rgba(217, 119, 6, 0.3), rgba(15, 23, 42, 0.9)); border: 1px solid rgba(251, 191, 36, 0.4) !important; border-radius: 14px;">
+    <div class="card-body p-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-circle bg-warning text-dark fw-bold d-flex align-items-center justify-content-center" style="width:48px; height:48px; font-size:22px;">
+                    👑
+                </div>
+                <div>
+                    <span class="badge text-bg-warning text-dark mb-1"><i class="bi bi-award-fill me-1"></i>{{ semester }} Topper</span>
+                    <h5 class="mb-0 text-white fw-bold">{{ semester_topper.student.full_name }}</h5>
+                    <div class="small text-muted">ID: {{ semester_topper.student.student_id }} • {{ branch }}</div>
+                </div>
+            </div>
+            <div class="text-end">
+                <div class="fs-3 fw-bold text-warning">{{ semester_topper.avg_percentage }}%</div>
+                <div class="small text-muted">{{ semester_topper.attempt_count }} Attempt{% if semester_topper.attempt_count != 1 %}s{% endif %}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+
+<!-- SEARCH & PERCENTAGE FILTER BAR -->
+<div class="panel mb-4 p-3 style-glass">
+    
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <label class="form-label text-white mb-0 fw-semibold">
+            <i class="bi bi-funnel-fill text-primary me-1"></i> Score Filter & Search:
+        </label>
+        <span class="small text-muted">
+            Try expressions: <code class="text-warning">80></code>, <code class="text-warning">80<</code>, or <code class="text-warning">75> <85</code>
+        </span>
+    </div>
+
+    <div class="input-group mb-2">
+        <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-search"></i></span>
+        <input
+            type="text"
+            id="studentSearch"
+            class="form-control bg-dark text-white border-secondary"
+            placeholder="Search student ID, name... OR type score expressions: 80>, 80<, 75> <85..."
+            onkeyup="searchStudents()"
+        >
+        <button class="btn btn-outline-secondary" type="button" onclick="clearSearch()">
+            <i class="bi bi-x-circle"></i> Clear
+        </button>
+    </div>
+
+    <!-- PRESET BUTTONS FOR QUICK PERCENTAGE FILTERING -->
+    <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
+        <span class="small text-muted me-1">Quick Filters:</span>
+        <button class="btn btn-xs btn-outline-light active filter-btn" onclick="applyPreset('', event)">All</button>
+        <button class="btn btn-xs btn-outline-success filter-btn" onclick="applyPreset('80>', event)"><i class="bi bi-arrow-up-circle me-1"></i>Above 80% (80>)</button>
+        <button class="btn btn-xs btn-outline-danger filter-btn" onclick="applyPreset('80<', event)"><i class="bi bi-arrow-down-circle me-1"></i>Below 80% (80<)</button>
+        <button class="btn btn-xs btn-outline-warning filter-btn" onclick="applyPreset('75> <85', event)"><i class="bi bi-arrows-expand me-1"></i>Mid Range (75> <85)</button>
+    </div>
+
+    <div id="filterStatus" class="mt-2 text-info small" style="display: none;">
+        <i class="bi bi-info-circle me-1"></i> Filter Active: <span id="filterStatusText" class="fw-bold text-white"></span>
+    </div>
+
+</div>
+
+
+<!-- STUDENT LIST -->
+{% if students %}
+
+<div id="studentList" class="row g-2">
+
+{% for s_info in students %}
+
+<div class="col-12 col-md-6 col-lg-4 student-card-container"
+     data-student="{{ s_info.student.student_id|lower }} {{ s_info.student.full_name|lower }}"
+     data-score="{{ s_info.avg_percentage }}">
+
+    <div class="student-folder p-3 h-100 position-relative">
+        <a href="{{ url_for('admin.results_student', student_id=s_info.student.id) }}" class="student-link text-decoration-none">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center">
+                    <div class="student-folder-icon me-3">
+                        <i class="bi bi-person-fill"></i>
+                    </div>
+                    <div>
+                        <div class="student-id">{{ s_info.student.student_id }}</div>
+                        <div class="student-name">{{ s_info.student.full_name }}</div>
+                    </div>
+                </div>
+                
+                <div class="text-end">
+                    <span class="badge {% if s_info.avg_percentage >= 80 %}text-bg-success{% elif s_info.avg_percentage >= 60 %}text-bg-warning text-dark{% elif s_info.attempt_count == 0 %}text-bg-secondary{% else %}text-bg-danger{% endif %} fs-6 mb-1">
+                        {{ s_info.avg_percentage }}%
+                    </span>
+                    <div class="small text-muted" style="font-size: 11px;">
+                        {{ s_info.attempt_count }} Attempt{% if s_info.attempt_count != 1 %}s{% endif %}
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+</div>
+
+{% endfor %}
+
+</div>
+
+{% else %}
+
+<div class="panel text-center p-5">
+    <i class="bi bi-people fs-1 text-muted"></i>
+    <h5 class="mt-3">No students registered in this semester.</h5>
+</div>
+
+{% endif %}
+
+
+<style>
+.btn-xs {
+    padding: 3px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+}
+
+.student-folder {
+    border-radius: 10px;
+    transition: 0.2s ease;
+    background: rgba(30, 45, 70, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.student-folder:hover {
+    transform: translateY(-2px);
+    background: rgba(45, 65, 95, 0.95);
+    border-color: rgba(99, 102, 241, 0.4);
+}
+
+.student-card-container.hidden-folder {
+    display: none !important;
+}
+
+.student-link {
+    color: inherit;
+    display: block;
+}
+
+.student-folder-icon {
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(13, 110, 253, 0.2);
+    color: #3b82f6;
+    font-size: 18px;
+}
+
+.student-id {
+    font-weight: 700;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+.student-name {
+    margin-top: 3px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 13px;
+}
+</style>
+
+
+<script>
+function applyPreset(query, evt) {
+    document.getElementById("studentSearch").value = query;
+    searchStudents();
+    
+    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+    if (evt && evt.target) {
+        evt.target.classList.add('active');
+    }
+}
+
+function clearSearch() {
+    document.getElementById("studentSearch").value = "";
+    searchStudents();
+    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelector('.filter-btn').classList.add('active');
+}
+
+function parseScoreRule(input) {
+    input = input.trim();
+    if (!input) return null;
+
+    let rangeMatch = input.match(/^>?\s*(\d+(?:\.\d+)?)\s*(?:>|<|-|\bto\b)\s*<?\s*(\d+(?:\.\d+)?)\s*$/) ||
+                     input.match(/^(\d+(?:\.\d+)?)\s*>\s*<\s*(\d+(?:\.\d+)?)$/) ||
+                     input.match(/^>?\s*(\d+(?:\.\d+)?)\s+<?\s*(\d+(?:\.\d+)?)$/);
+    if (rangeMatch) {
+        let v1 = parseFloat(rangeMatch[1]);
+        let v2 = parseFloat(rangeMatch[2]);
+        if (!isNaN(v1) && !isNaN(v2)) {
+            return { type: 'range', min: Math.min(v1, v2), max: Math.max(v1, v2) };
+        }
+    }
+
+    let gtMatch = input.match(/^>?\s*(\d+(?:\.\d+)?)\s*>\s*$/) || input.match(/^>\s*(\d+(?:\.\d+)?)$/);
+    if (gtMatch) {
+        let v = parseFloat(gtMatch[1]);
+        if (!isNaN(v)) return { type: 'gt', val: v };
+    }
+
+    let ltMatch = input.match(/^<?\s*(\d+(?:\.\d+)?)\s*<\s*$/) || input.match(/^<\s*(\d+(?:\.\d+)?)$/);
+    if (ltMatch) {
+        let v = parseFloat(ltMatch[1]);
+        if (!isNaN(v)) return { type: 'lt', val: v };
+    }
+
+    return { type: 'text', text: input.toLowerCase() };
+}
+
+function searchStudents() {
+    const query = document.getElementById("studentSearch").value.trim();
+    const rule = parseScoreRule(query);
+    const statusDiv = document.getElementById("filterStatus");
+    const statusText = document.getElementById("filterStatusText");
+
+    if (!rule) {
+        statusDiv.style.display = "none";
+    } else if (rule.type === 'gt') {
+        statusDiv.style.display = "block";
+        statusText.textContent = `Showing students with score > ${rule.val}%`;
+    } else if (rule.type === 'lt') {
+        statusDiv.style.display = "block";
+        statusText.textContent = `Showing students with score < ${rule.val}%`;
+    } else if (rule.type === 'range') {
+        statusDiv.style.display = "block";
+        statusText.textContent = `Showing students with score between ${rule.min}% and ${rule.max}%`;
+    } else {
+        statusDiv.style.display = "block";
+        statusText.textContent = `Text search: "${rule.text}"`;
+    }
+
+    document.querySelectorAll(".student-card-container").forEach(function(card) {
+        const textData = (card.getAttribute("data-student") || "").toLowerCase();
+        const score = parseFloat(card.getAttribute("data-score") || "0");
+        let matches = true;
+
+        if (rule) {
+            if (rule.type === 'gt') {
+                matches = score > rule.val;
+            } else if (rule.type === 'lt') {
+                matches = score < rule.val;
+            } else if (rule.type === 'range') {
+                matches = score >= rule.min && score <= rule.max;
+            } else if (rule.type === 'text') {
+                matches = textData.includes(rule.text);
+            }
+        }
+
+        if (matches) {
+            card.classList.remove("hidden-folder");
+        } else {
+            card.classList.add("hidden-folder");
+        }
+    });
+}
+</script>
+
+{% endblock %}

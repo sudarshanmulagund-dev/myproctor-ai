@@ -1,0 +1,1016 @@
+{% extends "admin/base.html" %}
+
+{% block admin_title %}Exam Results & Topper Leaderboard{% endblock %}
+
+{% block admin_content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+
+    <div>
+        <h3 class="mb-1 text-white fw-bold">
+            <i class="bi bi-trophy-fill me-2 text-warning"></i>
+            Student Exam Results & Topper Leaderboard
+        </h3>
+        <p class="text-muted mb-0 small">
+            View top performers across all branches, branch-wise, semester-wise, and filter student scores.
+        </p>
+    </div>
+
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-light btn-sm" href="{{ url_for('admin.report_excel_results') }}">
+            <i class="bi bi-file-earmark-excel me-1"></i>
+            Export All Excel
+        </a>
+    </div>
+
+</div>
+
+<!-- TOPPER SPOTLIGHT & LEADERBOARD -->
+<div class="card mb-4 border-0 shadow-lg" style="background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95)); border: 1px solid rgba(255, 215, 0, 0.2) !important; border-radius: 16px; overflow: hidden;">
+    
+    <div class="card-header border-bottom border-secondary bg-transparent p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge text-bg-warning rounded-pill p-2"><i class="bi bi-award-fill fs-6"></i></span>
+            <h5 class="mb-0 text-warning fw-bold">🏆 Topper Leaderboard</h5>
+        </div>
+        
+        <!-- Tabs for Topper Views -->
+        <ul class="nav nav-pills" id="topperTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active btn-sm py-1 px-3 me-1" id="all-branch-tab" data-bs-toggle="pill" data-bs-target="#all-branch-toppers" type="button" role="tab">
+                    <i class="bi bi-diagram-3-fill me-1"></i> All Branch Toppers
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link btn-sm py-1 px-3 me-1" id="overall-tab" data-bs-toggle="pill" data-bs-target="#overall-toppers" type="button" role="tab">
+                    <i class="bi bi-globe me-1"></i> Overall Top 10
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link btn-sm py-1 px-3 me-1" id="branch-tab" data-bs-toggle="pill" data-bs-target="#branch-toppers" type="button" role="tab">
+                    <i class="bi bi-building me-1"></i> Branch Champions
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link btn-sm py-1 px-3" id="sem-tab" data-bs-toggle="pill" data-bs-target="#sem-toppers" type="button" role="tab">
+                    <i class="bi bi-folder2 me-1"></i> Branch Folders
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="card-body p-3">
+        <div class="tab-content" id="topperTabsContent">
+            
+            <!-- 1. ALL BRANCH TOPPERS & SEMESTER RESULTS EXPLORER -->
+            <div class="tab-pane fade show active" id="all-branch-toppers" role="tabpanel">
+                
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <div class="text-white-50 small">
+                        <i class="bi bi-info-circle text-warning me-1"></i>
+                        Click on any branch below to view its semesters. Then click a specific semester to see its <strong class="text-warning">topper</strong> and <strong class="text-info">student results</strong>.
+                    </div>
+                </div>
+
+                <!-- ALL BRANCH NAMES SELECTOR -->
+                <div class="row g-2 mb-4" id="branchSelectorGrid">
+                    {% for b in all_branches %}
+                    {% set b_slug = b|lower|replace(' ', '-') %}
+                    {% set b_total_students = branch_semester_groups[b].values()|map('length')|sum %}
+                    {% set b_active_sems = [] %}
+                    {% for sem, s_arr in branch_semester_groups[b].items() %}
+                        {% if s_arr|length > 0 %}
+                            {% set _ = b_active_sems.append(sem) %}
+                        {% endif %}
+                    {% endfor %}
+                    <div class="col-12 col-sm-6 col-md-4 col-lg-auto flex-grow-1">
+                        <button type="button" 
+                                class="btn branch-select-card w-100 text-start p-3 h-100 position-relative" 
+                                id="btn-branch-{{ b_slug }}"
+                                onclick="switchBranch('{{ b_slug }}')">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="branch-card-icon">
+                                        {% if 'Computer' in b %}
+                                            <i class="bi bi-laptop"></i>
+                                        {% elif 'Information' in b %}
+                                            <i class="bi bi-hdd-network"></i>
+                                        {% elif 'Electronic' in b %}
+                                            <i class="bi bi-cpu"></i>
+                                        {% elif 'Mechanical' in b %}
+                                            <i class="bi bi-gear-wide-connected"></i>
+                                        {% elif 'Civil' in b %}
+                                            <i class="bi bi-building"></i>
+                                        {% else %}
+                                            <i class="bi bi-collection"></i>
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold text-white fs-6">{{ b }}</div>
+                                        <div class="small text-muted">{{ b_total_students }} Student{% if b_total_students != 1 %}s{% endif %} • {{ b_active_sems|length }} Sem{% if b_active_sems|length != 1 %}s{% endif %}</div>
+                                    </div>
+                                </div>
+                                <i class="bi bi-chevron-right text-muted branch-arrow-indicator"></i>
+                            </div>
+                            
+                            {% if b in branch_toppers %}
+                            <div class="mt-2 pt-2 border-top border-secondary border-opacity-25 d-flex align-items-center justify-content-between small">
+                                <span class="text-warning text-truncate me-1"><i class="bi bi-trophy-fill me-1"></i>{{ branch_toppers[b].student.full_name }}</span>
+                                <span class="badge bg-warning text-dark fw-bold">{{ branch_toppers[b].avg_percentage }}%</span>
+                            </div>
+                            {% else %}
+                            <div class="mt-2 pt-2 border-top border-secondary border-opacity-25 small text-muted">
+                                <span>No attempts yet</span>
+                            </div>
+                            {% endif %}
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Placeholder Prompt before Branch is Clicked -->
+                <div id="branch-select-placeholder" class="p-4 rounded-3 text-center my-3" style="background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(99, 102, 241, 0.35);">
+                    <div class="avatar-md rounded-circle bg-primary bg-opacity-25 text-primary mx-auto mb-2 d-flex align-items-center justify-content-center" style="width:48px;height:48px;">
+                        <i class="bi bi-hand-index-thumb fs-4"></i>
+                    </div>
+                    <h6 class="text-white fw-bold mb-1">Click on a Branch Name Above</h6>
+                    <p class="text-muted small mb-0">Select any branch to view its semesters. Then click a specific semester to see its topper and full student results.</p>
+                </div>
+
+                <!-- BRANCH CONTENT PANELS -->
+                {% for b in all_branches %}
+                {% set b_slug = b|lower|replace(' ', '-') %}
+                {% set b_total_students = branch_semester_groups[b].values()|map('length')|sum %}
+                <div class="branch-content-section" id="branch-section-{{ b_slug }}" style="display: none;">
+                    
+                    <!-- Branch Sub-header & Semester Selection Buttons -->
+                    <div class="p-3 rounded-3 mb-3" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(99, 102, 241, 0.25);">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary px-3 py-2 fs-6"><i class="bi bi-building me-1"></i> {{ b }}</span>
+                                <span class="text-muted small">Choose a semester to inspect its topper & results:</span>
+                            </div>
+                            <a href="{{ url_for('admin.results_branch', branch=b) }}" class="btn btn-xs btn-outline-info">
+                                <i class="bi bi-box-arrow-up-right me-1"></i> Open Full {{ b }} Page
+                            </a>
+                        </div>
+                        
+                        <!-- Semester Navigation Pills -->
+                        <div class="d-flex flex-wrap gap-2 semester-btn-group" id="sem-btns-{{ b_slug }}">
+                            {% for sem in all_semesters %}
+                            {% set sem_slug = sem|lower|replace(' ', '-') %}
+                            {% set s_list = branch_semester_groups[b][sem] %}
+                            {% if s_list|length > 0 or (b in semester_toppers_by_branch and sem in semester_toppers_by_branch[b]) %}
+                            <button type="button"
+                                    class="btn btn-sm sem-select-btn px-3 py-2 text-white"
+                                    id="btn-sem-{{ b_slug }}-{{ sem_slug }}"
+                                    onclick="switchSemester('{{ b_slug }}', '{{ sem_slug }}')">
+                                <i class="bi bi-mortarboard me-1"></i> {{ sem }}
+                                <span class="badge bg-dark ms-1 text-light border border-secondary">{{ s_list|length }}</span>
+                                {% if b in semester_toppers_by_branch and sem in semester_toppers_by_branch[b] %}
+                                <span class="badge bg-warning text-dark ms-1 fw-bold" title="Semester Topper available">👑 Topper</span>
+                                {% endif %}
+                            </button>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <!-- Placeholder Prompt before Semester is Clicked -->
+                    <div class="sem-select-placeholder p-4 rounded-3 text-center my-3" id="sem-placeholder-{{ b_slug }}" style="background: rgba(15, 23, 42, 0.5); border: 1px dashed rgba(251, 191, 36, 0.3);">
+                        <div class="avatar-sm rounded-circle bg-warning bg-opacity-25 text-warning mx-auto mb-2 d-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                            <i class="bi bi-mortarboard-fill fs-5"></i>
+                        </div>
+                        <h6 class="text-white fw-bold mb-1">Click on a Semester Above</h6>
+                        <p class="text-muted small mb-0">Select any semester to view its topper and student results for {{ b }}.</p>
+                    </div>
+                    
+                    <!-- Semester Details: Topper Card + Results Table -->
+                    {% for sem in all_semesters %}
+                    {% set sem_slug = sem|lower|replace(' ', '-') %}
+                    {% set s_list = branch_semester_groups[b][sem] %}
+                    {% if s_list|length > 0 or (b in semester_toppers_by_branch and sem in semester_toppers_by_branch[b]) %}
+                    <div class="sem-content-panel" id="sem-panel-{{ b_slug }}-{{ sem_slug }}" style="display: none;">
+                        
+                        <!-- 1. SEMESTER TOPPER SPOTLIGHT -->
+                        {% if b in semester_toppers_by_branch and sem in semester_toppers_by_branch[b] %}
+                        {% set sem_topper = semester_toppers_by_branch[b][sem] %}
+                        <div class="card mb-3 border-0 shadow" style="background: linear-gradient(135deg, rgba(234, 179, 8, 0.18), rgba(15, 23, 42, 0.9)); border: 1px solid rgba(251, 191, 36, 0.45) !important; border-radius: 14px;">
+                            <div class="card-body p-3">
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="avatar-lg rounded-circle bg-warning text-dark fw-bold d-flex align-items-center justify-content-center shadow" style="width:54px; height:54px; font-size:26px;">
+                                            👑
+                                        </div>
+                                        <div>
+                                            <div class="d-flex align-items-center gap-2 mb-1">
+                                                <span class="badge bg-warning text-dark fw-bold px-2 py-1"><i class="bi bi-award-fill me-1"></i>{{ sem }} TOPPER</span>
+                                                <span class="badge text-bg-secondary">{{ b }}</span>
+                                            </div>
+                                            <h5 class="mb-0 text-white fw-bold">{{ sem_topper.student.full_name }}</h5>
+                                            <div class="small text-muted">ID: <span class="text-white fw-semibold">{{ sem_topper.student.student_id }}</span> • Total Attempts: {{ sem_topper.attempt_count }} • Passed: {{ sem_topper.passed_count }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="text-end">
+                                            <div class="fs-2 fw-bold text-warning">{{ sem_topper.avg_percentage }}%</div>
+                                            <div class="small text-muted">Highest: {{ sem_topper.highest_percentage }}%</div>
+                                        </div>
+                                        <a href="{{ url_for('admin.results_student', student_id=sem_topper.student.id) }}" class="btn btn-warning btn-sm fw-semibold">
+                                            <i class="bi bi-person-badge me-1"></i> Full Profile
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-dark border-secondary d-flex align-items-center justify-content-between p-3 mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-info-circle text-info fs-5"></i>
+                                <div>
+                                    <strong class="text-white">No Exam Topper Yet</strong>
+                                    <div class="small text-muted">No completed exam attempts found for {{ b }} - {{ sem }}. Enrolled students are listed below.</div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        <!-- 2. SEMESTER RESULTS TABLE -->
+                        <div class="card border-0" style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08) !important; border-radius: 12px;">
+                            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-clipboard2-data-fill text-info"></i>
+                                    <h6 class="mb-0 text-white fw-bold">{{ b }} • {{ sem }} Results</h6>
+                                    <span class="badge text-bg-dark border border-secondary">{{ s_list|length }} Student{% if s_list|length != 1 %}s{% endif %}</span>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <input type="text" class="form-control form-control-sm bg-dark text-white border-secondary sem-live-search" 
+                                           placeholder="Filter students in {{ sem }}..." 
+                                           onkeyup="filterSemesterTable(this, 'sem-table-{{ b_slug }}-{{ sem_slug }}')">
+                                    <a href="{{ url_for('admin.results_semester', branch=b, semester=sem) }}" class="btn btn-xs btn-outline-light text-nowrap">
+                                        <i class="bi bi-arrows-fullscreen me-1"></i> Dedicated Page
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="card-body p-0">
+                                {% if s_list %}
+                                <div class="table-responsive">
+                                    <table class="table table-dark table-hover align-middle mb-0 text-nowrap" id="sem-table-{{ b_slug }}-{{ sem_slug }}" style="background: transparent;">
+                                        <thead>
+                                            <tr class="text-muted small text-uppercase">
+                                                <th style="width: 70px;">Rank</th>
+                                                <th>Student</th>
+                                                <th>USN / Student ID</th>
+                                                <th class="text-center">Attempts</th>
+                                                <th class="text-center">Passed</th>
+                                                <th class="text-end">Highest</th>
+                                                <th class="text-end">Avg Score</th>
+                                                <th class="text-end">Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for st in s_list %}
+                                            <tr class="sem-student-row" data-search="{{ st.student.full_name|lower }} {{ st.student.student_id|lower }}">
+                                                <td>
+                                                    {% if st.sem_rank == 1 and st.attempt_count > 0 %}
+                                                        <span class="badge bg-warning text-dark fs-6 px-2 py-1"><i class="bi bi-trophy-fill me-1"></i>#1</span>
+                                                    {% elif st.sem_rank == 2 and st.attempt_count > 0 %}
+                                                        <span class="badge bg-secondary text-white fs-6 px-2 py-1"><i class="bi bi-award-fill me-1"></i>#2</span>
+                                                    {% elif st.sem_rank == 3 and st.attempt_count > 0 %}
+                                                        <span class="badge bg-danger text-white fs-6 px-2 py-1"><i class="bi bi-award me-1"></i>#3</span>
+                                                    {% else %}
+                                                        <span class="badge text-bg-dark border border-secondary px-2 py-1">#{{ st.sem_rank }}</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    <div class="d-flex align-items-center">
+                                                        <div class="avatar-sm rounded-circle text-white d-flex align-items-center justify-content-center me-2 fw-bold"
+                                                             style="width:34px; height:34px; background: {% if st.sem_rank == 1 and st.attempt_count > 0 %}#eab308{% elif st.sem_rank == 2 and st.attempt_count > 0 %}#94a3b8{% elif st.sem_rank == 3 and st.attempt_count > 0 %}#f97316{% else %}#3b82f6{% endif %}; font-size: 13px;">
+                                                            {{ st.student.full_name[:2].upper() }}
+                                                        </div>
+                                                        <div>
+                                                            <div class="fw-bold text-white">{{ st.student.full_name }}</div>
+                                                            <div class="small-muted" style="font-size: 11px;">{{ st.student.email or 'Registered' }}</div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span class="badge text-bg-dark border border-secondary font-monospace">{{ st.student.student_id }}</span>
+                                                </td>
+                                                <td class="text-center">
+                                                    <span class="badge text-bg-dark border border-secondary">{{ st.attempt_count }}</span>
+                                                </td>
+                                                <td class="text-center">
+                                                    <span class="badge {% if st.passed_count > 0 %}bg-success text-white{% else %}bg-secondary text-white{% endif %}">
+                                                        {{ st.passed_count }}
+                                                    </span>
+                                                </td>
+                                                <td class="text-end">
+                                                    <span class="text-muted">{{ st.highest_percentage }}%</span>
+                                                </td>
+                                                <td class="text-end">
+                                                    <span class="fs-6 fw-bold {% if st.avg_percentage >= 80 %}text-success{% elif st.avg_percentage >= 60 %}text-warning{% elif st.attempt_count == 0 %}text-muted{% else %}text-danger{% endif %}">
+                                                        {{ st.avg_percentage }}%
+                                                    </span>
+                                                </td>
+                                                <td class="text-end">
+                                                    <a href="{{ url_for('admin.results_student', student_id=st.student.id) }}" class="btn btn-sm btn-outline-primary">
+                                                        <i class="bi bi-eye me-1"></i> View Results
+                                                    </a>
+                                                </td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {% else %}
+                                <div class="p-4 text-center text-muted">
+                                    <i class="bi bi-people fs-2 mb-2 d-block"></i>
+                                    No students registered in {{ b }} - {{ sem }}.
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+
+                </div>
+                {% endfor %}
+
+            </div>
+
+            <!-- OVERALL TOPPERS -->
+            <div class="tab-pane fade" id="overall-toppers" role="tabpanel">
+                {% if overall_toppers %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0 text-nowrap" style="background: transparent;">
+                        <thead>
+                            <tr class="text-muted small text-uppercase">
+                                <th style="width: 70px;">Rank</th>
+                                <th>Student</th>
+                                <th>Branch</th>
+                                <th>Semester</th>
+                                <th class="text-center">Attempts</th>
+                                <th class="text-end">Avg Score</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for t in overall_toppers %}
+                            <tr>
+                                <td>
+                                    {% if loop.index == 1 %}
+                                        <span class="badge bg-warning text-dark fs-6 px-2 py-1"><i class="bi bi-trophy-fill me-1"></i>#1</span>
+                                    {% elif loop.index == 2 %}
+                                        <span class="badge bg-secondary text-white fs-6 px-2 py-1"><i class="bi bi-award-fill me-1"></i>#2</span>
+                                    {% elif loop.index == 3 %}
+                                        <span class="badge bg-danger text-white fs-6 px-2 py-1"><i class="bi bi-award me-1"></i>#3</span>
+                                    {% else %}
+                                        <span class="badge text-bg-dark border border-secondary px-2 py-1">#{{ loop.index }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="avatar-sm rounded-circle text-white d-flex align-items-center justify-content-center me-2 fw-bold"
+                                             style="width:34px; height:34px; background: {% if loop.index == 1 %}#eab308{% elif loop.index == 2 %}#94a3b8{% elif loop.index == 3 %}#f97316{% else %}#3b82f6{% endif %}; font-size: 13px;">
+                                            {{ t.student.full_name[:2].upper() }}
+                                        </div>
+                                        <div>
+                                            <div class="fw-bold text-white">{{ t.student.full_name }}</div>
+                                            <div class="small-muted" style="font-size: 12px;">ID: {{ t.student.student_id }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="badge text-bg-info text-dark">{{ t.branch }}</span></td>
+                                <td><span class="badge text-bg-secondary">{{ t.semester }}</span></td>
+                                <td class="text-center"><span class="badge text-bg-dark border border-secondary">{{ t.attempt_count }}</span></td>
+                                <td class="text-end">
+                                    <span class="fs-6 fw-bold {% if t.avg_percentage >= 80 %}text-success{% elif t.avg_percentage >= 60 %}text-warning{% else %}text-danger{% endif %}">
+                                        {{ t.avg_percentage }}%
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <a href="{{ url_for('admin.results_student', student_id=t.student.id) }}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i> View Results
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted text-center py-3 mb-0">No exam attempts recorded yet for toppers list.</p>
+                {% endif %}
+            </div>
+
+            <!-- BRANCH-WISE TOPPERS -->
+            <div class="tab-pane fade" id="branch-toppers" role="tabpanel">
+                {% if branch_toppers %}
+                <div class="row g-3">
+                    {% for b_name, t in branch_toppers.items() %}
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <div class="p-3 rounded-3" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(99, 102, 241, 0.3);">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge text-bg-primary px-2 py-1"><i class="bi bi-building me-1"></i>{{ b_name }}</span>
+                                <span class="badge bg-warning text-dark"><i class="bi bi-trophy-fill me-1"></i>Branch Topper</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 mt-2">
+                                <div class="avatar-md rounded-circle bg-warning text-dark fw-bold d-flex align-items-center justify-content-center" style="width:40px; height:40px; font-size:16px;">
+                                    🥇
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold text-white fs-6">{{ t.student.full_name }}</div>
+                                    <div class="small text-muted">{{ t.student.student_id }} • {{ t.semester }}</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fs-5 fw-bold text-success">{{ t.avg_percentage }}%</div>
+                                    <div class="small text-muted">{{ t.attempt_count }} attempt{% if t.attempt_count != 1 %}s{% endif %}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted text-center py-3 mb-0">No branch toppers available yet.</p>
+                {% endif %}
+            </div>
+
+            <!-- SEMESTER-WISE TOPPERS - BRANCH FOLDERS -->
+            <div class="tab-pane fade" id="sem-toppers" role="tabpanel">
+                {% if semester_toppers_by_branch %}
+                <div id="topperBranchList">
+                {% for branch, sem_toppers in semester_toppers_by_branch.items() %}
+                {% if sem_toppers %}
+                <div class="branch-folder mb-4" data-branch="{{ branch|lower }}">
+                    <a href="{{ url_for('admin.toppers_branch', branch=branch) }}" class="text-decoration-none d-block">
+                        <div class="branch-header">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div class="d-flex align-items-center">
+                                    <div class="branch-icon me-3">
+                                        <i class="bi bi-folder-fill"></i>
+                                    </div>
+                                    <div>
+                                        <div class="branch-name">{{ branch }}</div>
+                                        <div class="branch-count">
+                                            {{ sem_toppers|length }} Semester{% if sem_toppers|length != 1 %}s{% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                                <i class="bi bi-chevron-right branch-chevron"></i>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+                {% endif %}
+                {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted text-center py-3 mb-0">No semester toppers available yet.</p>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+<!-- SEARCH & PERCENTAGE FILTER BAR -->
+<div class="panel mb-4 p-3 style-glass">
+    
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+        <label class="form-label text-white mb-0 fw-semibold">
+            <i class="bi bi-funnel-fill text-primary me-1"></i> Search & Percentage Filter Syntax:
+        </label>
+        <span class="small text-muted">
+            Try typing: <code class="text-warning">80></code> (above 80%), <code class="text-warning">80<</code> (below 80%), or <code class="text-warning">75> <85</code> (75% to 85% range)
+        </span>
+    </div>
+
+    <div class="input-group mb-2">
+        <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-search"></i></span>
+        <input
+            type="text"
+            id="studentSearch"
+            class="form-control bg-dark text-white border-secondary"
+            placeholder="Search name, USN, branch... OR type score expressions: 80>, 80<, 75> <85..."
+            onkeyup="searchStudents()"
+        >
+        <button class="btn btn-outline-secondary" type="button" onclick="clearSearch()">
+            <i class="bi bi-x-circle"></i> Clear
+        </button>
+    </div>
+
+    <!-- PRESET BUTTONS FOR QUICK PERCENTAGE FILTERING -->
+    <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
+        <span class="small text-muted me-1">Quick Filters:</span>
+        <button class="btn btn-xs btn-outline-light active filter-btn" onclick="applyPreset('', event)">All</button>
+        <button class="btn btn-xs btn-outline-success filter-btn" onclick="applyPreset('80>', event)"><i class="bi bi-arrow-up-circle me-1"></i>Above 80% (80>)</button>
+        <button class="btn btn-xs btn-outline-danger filter-btn" onclick="applyPreset('80<', event)"><i class="bi bi-arrow-down-circle me-1"></i>Below 80% (80<)</button>
+        <button class="btn btn-xs btn-outline-warning filter-btn" onclick="applyPreset('75> <85', event)"><i class="bi bi-arrows-expand me-1"></i>Mid Range (75> <85)</button>
+        <button class="btn btn-xs btn-outline-info filter-btn" onclick="applyPreset('90>', event)"><i class="bi bi-star-fill me-1"></i>Top Tier (90>)</button>
+    </div>
+
+    <!-- Active Filter Status Badge -->
+    <div id="filterStatus" class="mt-2 text-info small" style="display: none;">
+        <i class="bi bi-info-circle me-1"></i> Filter Active: <span id="filterStatusText" class="fw-bold text-white"></span>
+    </div>
+
+</div>
+
+
+<!-- BRANCH FOLDERS & STUDENT LIST -->
+{% if branch_semester_groups %}
+
+<div id="branchList">
+
+{% for branch, semesters in branch_semester_groups.items() %}
+
+{% set total_students = semesters.values()|map('length')|sum %}
+
+{% if total_students > 0 %}
+
+<div class="branch-folder mb-4" data-branch="{{ branch|lower }}">
+
+    <a href="{{ url_for('admin.results_branch', branch=branch) }}" class="text-decoration-none d-block">
+        <div class="branch-header">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center">
+                    <div class="branch-icon me-3">
+                        <i class="bi bi-folder-fill"></i>
+                    </div>
+                    <div>
+                        <div class="branch-name">{{ branch }}</div>
+                        <div class="branch-count">
+                            {{ total_students }} Student{% if total_students != 1 %}s{% endif %}
+                            {% if branch in branch_toppers %}
+                            • <span class="text-warning"><i class="bi bi-trophy-fill"></i> Topper: {{ branch_toppers[branch].student.full_name }} ({{ branch_toppers[branch].avg_percentage }}%)</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary text-white small px-2 py-1">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Open Branch
+                    </span>
+                    <i class="bi bi-chevron-right branch-chevron"></i>
+                </div>
+            </div>
+        </div>
+    </a>
+
+</div>
+
+{% endif %}
+
+{% endfor %}
+
+</div>
+
+{% else %}
+
+
+<div class="panel text-center p-5">
+    <i class="bi bi-people fs-1 text-muted"></i>
+    <h5 class="mt-3">No students registered in the system.</h5>
+</div>
+
+{% endif %}
+
+
+<style>
+.btn-xs {
+    padding: 3px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+}
+
+/* Branch Select Cards in Topper Leaderboard */
+.branch-select-card {
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    transition: all 0.25s ease;
+    cursor: pointer;
+    text-align: left;
+}
+.branch-select-card:hover {
+    background: rgba(30, 45, 75, 0.85);
+    border-color: rgba(99, 102, 241, 0.5);
+    transform: translateY(-2px);
+}
+.branch-select-card.active {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(30, 58, 138, 0.45));
+    border-color: #6366f1 !important;
+    box-shadow: 0 0 15px rgba(99, 102, 241, 0.35);
+}
+.branch-select-card.active .branch-arrow-indicator {
+    color: #6366f1 !important;
+    transform: translateX(3px);
+}
+.branch-card-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: rgba(99, 102, 241, 0.2);
+    color: #818cf8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+}
+.sem-select-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    transition: all 0.2s ease;
+}
+.sem-select-btn:hover {
+    background: rgba(251, 191, 36, 0.15);
+    border-color: rgba(251, 191, 36, 0.4);
+}
+.sem-select-btn.active {
+    background: #eab308 !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    border-color: #facc15 !important;
+    box-shadow: 0 0 12px rgba(234, 179, 8, 0.4);
+}
+.sem-select-btn.active span.badge {
+    background: #0f172a !important;
+    color: #ffffff !important;
+    border-color: #0f172a !important;
+}
+
+.branch-folder {
+    border-radius: 12px;
+    background: rgba(30, 45, 70, 0.8);
+    border: 1px solid rgba(255,255,255,0.08);
+    overflow: hidden;
+}
+
+.branch-header {
+    padding: 18px 20px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: rgba(99,102,241,0.1);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+.branch-header:hover {
+    background: rgba(99,102,241,0.2);
+}
+
+.branch-icon {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(99,102,241,0.2);
+    color: #818cf8;
+    font-size: 22px;
+}
+
+.branch-name {
+    font-weight: 700;
+    font-size: 18px;
+    color: #ffffff;
+}
+
+.branch-count {
+    color: rgba(255,255,255,0.6);
+    font-size: 13px;
+    margin-top: 2px;
+}
+
+.branch-chevron {
+    transition: 0.3s;
+    color: rgba(255,255,255,0.4);
+}
+
+.branch-chevron.rotated {
+    transform: rotate(90deg);
+}
+
+.semester-list {
+    padding: 15px;
+}
+
+.semester-folder {
+    border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.05);
+    overflow: hidden;
+}
+
+.semester-header {
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: 0.2s;
+    background: rgba(251,191,36,0.05);
+}
+
+.semester-header:hover {
+    background: rgba(251,191,36,0.1);
+}
+
+.semester-icon {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(251,191,36,0.15);
+    color: #fbbf24;
+    font-size: 18px;
+}
+
+.semester-name {
+    font-weight: 600;
+    font-size: 15px;
+    color: #ffffff;
+}
+
+.semester-count {
+    color: rgba(255,255,255,0.5);
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+.semester-chevron {
+    transition: 0.3s;
+    color: rgba(255,255,255,0.4);
+}
+
+.semester-chevron.rotated {
+    transform: rotate(90deg);
+}
+
+.student-list {
+    padding: 10px 15px 15px;
+}
+
+.student-folder {
+    border-radius: 8px;
+    transition: 0.2s ease;
+    background: rgba(20, 32, 54, 0.9);
+    border: 1px solid rgba(255,255,255,0.08);
+}
+
+.student-folder:hover {
+    transform: translateY(-2px);
+    background: rgba(45, 65, 95, 0.95);
+    border-color: rgba(99,102,241,0.4);
+}
+
+.student-card-container.hidden-folder {
+    display: none !important;
+}
+
+.student-link {
+    color: inherit;
+    display: block;
+}
+
+.student-folder-icon {
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(13, 110, 253, 0.15);
+    color: #3b82f6;
+    font-size: 18px;
+}
+
+.student-id {
+    font-weight: 700;
+    font-size: 14px;
+    color: #ffffff;
+}
+
+.student-name {
+    margin-top: 2px;
+    color: rgba(255,255,255,0.7);
+    font-size: 13px;
+}
+</style>
+
+
+<script>
+// Switch branch in All Branch Toppers Explorer
+function switchBranch(branchSlug) {
+    // Hide initial placeholder
+    const placeholder = document.getElementById('branch-select-placeholder');
+    if (placeholder) placeholder.style.display = 'none';
+
+    // 1. Mark clicked branch card active
+    document.querySelectorAll('.branch-select-card').forEach(btn => btn.classList.remove('active'));
+    const targetBtn = document.getElementById('btn-branch-' + branchSlug);
+    if (targetBtn) targetBtn.classList.add('active');
+
+    // 2. Hide all branch content sections, display target branch section
+    document.querySelectorAll('.branch-content-section').forEach(sec => sec.style.display = 'none');
+    const targetSection = document.getElementById('branch-section-' + branchSlug);
+    if (targetSection) {
+        targetSection.style.display = 'block';
+
+        // Un-select all semester buttons in this branch and show the semester placeholder until a semester is clicked
+        targetSection.querySelectorAll('.sem-select-btn').forEach(btn => btn.classList.remove('active'));
+        targetSection.querySelectorAll('.sem-content-panel').forEach(panel => panel.style.display = 'none');
+        const semPlaceholder = document.getElementById('sem-placeholder-' + branchSlug);
+        if (semPlaceholder) semPlaceholder.style.display = 'block';
+    }
+}
+
+// Switch semester within a branch in All Branch Toppers Explorer
+function switchSemester(branchSlug, semSlug) {
+    const branchSection = document.getElementById('branch-section-' + branchSlug);
+    if (!branchSection) return;
+
+    // Hide semester placeholder in this branch
+    const semPlaceholder = document.getElementById('sem-placeholder-' + branchSlug);
+    if (semPlaceholder) semPlaceholder.style.display = 'none';
+
+    // 1. Mark clicked semester button active
+    branchSection.querySelectorAll('.sem-select-btn').forEach(btn => btn.classList.remove('active'));
+    const targetSemBtn = document.getElementById('btn-sem-' + branchSlug + '-' + semSlug);
+    if (targetSemBtn) targetSemBtn.classList.add('active');
+
+    // 2. Hide all semester panels in this branch, display target panel
+    branchSection.querySelectorAll('.sem-content-panel').forEach(panel => panel.style.display = 'none');
+    const targetPanel = document.getElementById('sem-panel-' + branchSlug + '-' + semSlug);
+    if (targetPanel) {
+        targetPanel.style.display = 'block';
+    }
+}
+
+// Real-time table search for semester results table
+function filterSemesterTable(input, tableId) {
+    const term = (input.value || '').trim().toLowerCase();
+    const table = document.getElementById(tableId);
+    if (!table) return;
+
+    table.querySelectorAll('.sem-student-row').forEach(row => {
+        const text = (row.getAttribute('data-search') || '').toLowerCase();
+        if (!term || text.includes(term)) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function toggleBranch(header) {
+    const semesterList = header.nextElementSibling;
+    const chevron = header.querySelector('.branch-chevron');
+    
+    if (semesterList.style.display === 'none' || !semesterList.style.display) {
+        semesterList.style.display = 'block';
+        if (chevron) chevron.classList.add('rotated');
+    } else {
+        semesterList.style.display = 'none';
+        if (chevron) chevron.classList.remove('rotated');
+    }
+}
+
+function toggleSemester(header) {
+    const studentList = header.nextElementSibling;
+    const chevron = header.querySelector('.semester-chevron');
+    
+    if (studentList.style.display === 'none' || !studentList.style.display) {
+        studentList.style.display = 'block';
+        if (chevron) chevron.classList.add('rotated');
+    } else {
+        studentList.style.display = 'none';
+        if (chevron) chevron.classList.remove('rotated');
+    }
+}
+
+function applyPreset(query, evt) {
+    document.getElementById("studentSearch").value = query;
+    searchStudents();
+    
+    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+    if (evt && evt.target) {
+        evt.target.classList.add('active');
+    }
+}
+
+function clearSearch() {
+    document.getElementById("studentSearch").value = "";
+    searchStudents();
+    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelector('.filter-btn').classList.add('active');
+}
+
+// Score expression parser function
+function parseScoreRule(input) {
+    input = input.trim();
+    if (!input) return null;
+
+    // Pattern 1: Range format like "75> <85", ">75 <85", "75-85", "75 to 85", "75 > < 85"
+    let rangeMatch = input.match(/^>?\s*(\d+(?:\.\d+)?)\s*(?:>|<|-|\bto\b)\s*<?\s*(\d+(?:\.\d+)?)\s*$/) ||
+                     input.match(/^(\d+(?:\.\d+)?)\s*>\s*<\s*(\d+(?:\.\d+)?)$/) ||
+                     input.match(/^>?\s*(\d+(?:\.\d+)?)\s+<?\s*(\d+(?:\.\d+)?)$/);
+    if (rangeMatch) {
+        let v1 = parseFloat(rangeMatch[1]);
+        let v2 = parseFloat(rangeMatch[2]);
+        if (!isNaN(v1) && !isNaN(v2)) {
+            return { type: 'range', min: Math.min(v1, v2), max: Math.max(v1, v2) };
+        }
+    }
+
+    // Pattern 2: Greater than like "80>", ">80", "80 >", "> 80"
+    let gtMatch = input.match(/^>?\s*(\d+(?:\.\d+)?)\s*>\s*$/) || input.match(/^>\s*(\d+(?:\.\d+)?)$/);
+    if (gtMatch) {
+        let v = parseFloat(gtMatch[1]);
+        if (!isNaN(v)) return { type: 'gt', val: v };
+    }
+
+    // Pattern 3: Less than like "80<", "<80", "80 <", "< 80"
+    let ltMatch = input.match(/^<?\s*(\d+(?:\.\d+)?)\s*<\s*$/) || input.match(/^<\s*(\d+(?:\.\d+)?)$/);
+    if (ltMatch) {
+        let v = parseFloat(ltMatch[1]);
+        if (!isNaN(v)) return { type: 'lt', val: v };
+    }
+
+    return { type: 'text', text: input.toLowerCase() };
+}
+
+function searchStudents() {
+    const query = document.getElementById("studentSearch").value.trim();
+    const rule = parseScoreRule(query);
+    const statusDiv = document.getElementById("filterStatus");
+    const statusText = document.getElementById("filterStatusText");
+
+    if (!rule) {
+        statusDiv.style.display = "none";
+    } else if (rule.type === 'gt') {
+        statusDiv.style.display = "block";
+        statusText.textContent = `Showing students with score > ${rule.val}%`;
+    } else if (rule.type === 'lt') {
+        statusDiv.style.display = "block";
+        statusText.textContent = `Showing students with score < ${rule.val}%`;
+    } else if (rule.type === 'range') {
+        statusDiv.style.display = "block";
+        statusText.textContent = `Showing students with score between ${rule.min}% and ${rule.max}%`;
+    } else {
+        statusDiv.style.display = "block";
+        statusText.textContent = `Text search: "${rule.text}"`;
+    }
+
+    document.querySelectorAll(".student-card-container").forEach(function(card) {
+        const textData = (card.getAttribute("data-student") || "").toLowerCase();
+        const score = parseFloat(card.getAttribute("data-score") || "0");
+        let matches = true;
+
+        if (rule) {
+            if (rule.type === 'gt') {
+                matches = score > rule.val;
+            } else if (rule.type === 'lt') {
+                matches = score < rule.val;
+            } else if (rule.type === 'range') {
+                matches = score >= rule.min && score <= rule.max;
+            } else if (rule.type === 'text') {
+                matches = textData.includes(rule.text);
+            }
+        }
+
+        if (matches) {
+            card.classList.remove("hidden-folder");
+        } else {
+            card.classList.add("hidden-folder");
+        }
+    });
+
+    // Auto-expand/collapse semester containers
+    document.querySelectorAll(".semester-folder").forEach(function(semFolder) {
+        const hasVisible = semFolder.querySelector(".student-card-container:not(.hidden-folder)");
+        if (hasVisible) {
+            semFolder.style.display = 'block';
+        } else {
+            semFolder.style.display = query ? 'none' : 'block';
+        }
+    });
+
+    // Auto-expand/collapse branch containers
+    document.querySelectorAll(".branch-folder").forEach(function(branchFolder) {
+        const hasVisible = branchFolder.querySelector(".student-card-container:not(.hidden-folder)");
+        if (hasVisible) {
+            branchFolder.style.display = 'block';
+        } else {
+            branchFolder.style.display = query ? 'none' : 'block';
+        }
+    });
+}
+</script>
+
+{% endblock %}

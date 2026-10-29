@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Organization Registration | AI Proctoring System{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card" style="max-width:600px;">
+    <div class="brand">
+      <div class="logo"><i class="bi bi-building"></i></div>
+      <div>
+        <h1>AI Proctoring System</h1>
+        <div class="badge">Organization Registration</div>
+      </div>
+    </div>
+    <p class="subtitle">Register your college, company, or organization to conduct online exams.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="post" novalidate>
+      <div class="mb-3">
+        <label class="form-label">Organization Name</label>
+        <input type="text" class="form-control" name="name" required placeholder="e.g. ABC Engineering College" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Organization Type</label>
+        <select class="form-select" name="org_type" required>
+          <option value="">Select type</option>
+          <option value="college">College / University</option>
+          <option value="company">Company / Corporate</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-control" name="email" required placeholder="contact@organization.com" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Phone Number</label>
+        <input type="text" class="form-control" name="phone" required placeholder="e.g. +91 9876543210" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Password</label>
+        <input type="password" class="form-control" name="password" required placeholder="Create a password" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Confirm Password</label>
+        <input type="password" class="form-control" name="confirm_password" required placeholder="Confirm password" />
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Address (Optional)</label>
+        <textarea class="form-control" name="address" rows="3" placeholder="Organization address"></textarea>
+      </div>
+      <button class="btn btn-primary w-100" type="submit">
+        <i class="bi bi-building-add me-1"></i> Register Organization
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Already registered? <a href="{{ url_for('auth.home') }}">Back to Home</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}Analytics{% endblock %}
+{% block head %}<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>{% endblock %}
+
+{% block admin_content %}
+<h4 class="mb-4"><i class="bi bi-graph-up me-2 text-primary"></i>Analytics Dashboard</h4>
+
+<div class="row g-3 mb-4" id="statCards">
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="label">Students</div><div class="value" data-k="total_students">-</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="label">Exams</div><div class="value" data-k="total_exams">-</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="label">Attempts</div><div class="value" data-k="total_attempts">-</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="label">Avg Score</div><div class="value" data-k="avg_score">-</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="panel">
+      <h6 class="section-title mb-3">Pass / Fail Distribution</h6>
+      <canvas id="passFail" height="140"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel">
+      <h6 class="section-title mb-3">Behaviour Status Distribution</h6>
+      <canvas id="behaviour" height="140"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel">
+      <h6 class="section-title mb-3">Violation Types (last 7 days)</h6>
+      <canvas id="violations" height="140"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel">
+      <h6 class="section-title mb-3">Key Metrics</h6>
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item d-flex justify-content-between" style="background:transparent;--bs-list-group-bg:transparent;color:var(--text-light);">
+          <span class="small-muted">Total Suspicious Events</span><strong data-k="warnings">-</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between" style="background:transparent;color:var(--text-light);">
+          <span class="small-muted">Exam Cancellations</span><strong data-k="cancelled">-</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between" style="background:transparent;color:var(--text-light);">
+          <span class="small-muted">Passed</span><strong data-k="passed">-</strong>
+        </li>
+        <li class="list-group-item d-flex justify-content-between" style="background:transparent;color:var(--text-light);">
+          <span class="small-muted">Failed</span><strong data-k="failed">-</strong>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+{% endblock %}

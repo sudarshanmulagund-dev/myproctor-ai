@@ -1,0 +1,326 @@
+{% extends "admin/base.html" %}
+
+{% block admin_title %}
+{{ exam.title }} - {{ student.full_name }}
+{% endblock %}
+
+{% block admin_content %}
+
+<!-- BREADCRUMB -->
+
+<nav class="breadcrumb-nav mb-4">
+
+    <a href="{{ url_for('admin.logs') }}" class="breadcrumb-link">
+        <i class="bi bi-shield-exclamation me-1"></i>
+        Activity Logs
+    </a>
+
+    <i class="bi bi-chevron-right breadcrumb-sep"></i>
+
+    <a href="{{ url_for('admin.logs_student', student_id=student.id) }}" class="breadcrumb-link">
+        <i class="bi bi-person-fill me-1"></i>
+        {{ student.student_id }}
+    </a>
+
+    <i class="bi bi-chevron-right breadcrumb-sep"></i>
+
+    <span class="breadcrumb-current">
+        <i class="bi bi-folder-fill me-1"></i>
+        {{ exam.title }}
+    </span>
+
+</nav>
+
+
+<!-- HEADER -->
+
+<div class="panel mb-4">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+
+        <div class="d-flex align-items-center">
+
+            <div class="exam-header-icon me-3">
+                <i class="bi bi-journal-bookmark-fill"></i>
+            </div>
+
+            <div>
+                <h4 class="mb-1">{{ exam.title }}</h4>
+
+                <div class="d-flex gap-3 flex-wrap">
+
+                    <span class="info-pill">
+                        <i class="bi bi-person me-1"></i>
+                        {{ student.full_name }}
+                    </span>
+
+                    <span class="info-pill">
+                        <i class="bi bi-hash me-1"></i>
+                        {{ student.student_id }}
+                    </span>
+
+                    <span class="info-pill">
+                        <i class="bi bi-journal-bookmark me-1"></i>
+                        Subject: {{ exam.subject or 'General' }}
+                    </span>
+
+                    <span class="info-pill">
+                        <i class="bi bi-book me-1"></i>
+                        {{ exam.course }}
+                    </span>
+
+                    <span class="info-pill">
+                        <i class="bi bi-clock me-1"></i>
+                        {{ exam.duration_minutes }} min
+                    </span>
+
+                </div>
+            </div>
+
+        </div>
+
+        <a href="{{ url_for('admin.logs_student', student_id=student.id) }}"
+           class="btn btn-outline-light btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>
+            Back to Exams
+        </a>
+
+    </div>
+
+</div>
+
+
+<!-- ANALYTICS DASHBOARD -->
+
+<div class="row g-3 mb-4">
+
+    <div class="col-md-3">
+        <div class="stat-card-lg">
+            <div class="stat-icon" style="background:rgba(99,102,241,0.15);color:#818cf8;">
+                <i class="bi bi-list-ul"></i>
+            </div>
+            <div>
+                <div class="small-muted">Total Activities</div>
+                <h3>{{ violations|length }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="stat-card-lg">
+            <div class="stat-icon" style="background:rgba(251,191,36,0.15);color:#fbbf24;">
+                <i class="bi bi-exclamation-triangle"></i>
+            </div>
+            <div>
+                <div class="small-muted">Warnings</div>
+                <h3>
+                    {{ violations|selectattr('severity','equalto','warning')|list|length }}
+                </h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="stat-card-lg">
+            <div class="stat-icon" style="background:rgba(239,68,68,0.15);color:#f87171;">
+                <i class="bi bi-shield-x"></i>
+            </div>
+            <div>
+                <div class="small-muted">Critical</div>
+                <h3>
+                    {{ violations|selectattr('severity','equalto','critical')|list|length }}
+                </h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="stat-card-lg">
+            <div class="stat-icon" style="background:rgba(34,197,94,0.15);color:#4ade80;">
+                <i class="bi bi-pencil-square"></i>
+            </div>
+            <div>
+                <div class="small-muted">Attempts</div>
+                <h3>{{ attempts|length }}</h3>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- ATTEMPT DETAILS -->
+
+{% if attempts %}
+
+<div class="panel mb-4">
+
+    <h6 class="mb-3">
+        <i class="bi bi-file-earmark-text text-primary me-2"></i>
+        Exam Attempts
+    </h6>
+
+    {% for attempt in attempts %}
+
+    <a href="{{ url_for('admin.logs_attempt', student_id=student.id, exam_id=exam.id, attempt_id=attempt.id) }}"
+       class="attempt-card-link text-decoration-none d-block mb-3">
+
+        <div class="attempt-card">
+
+            <div class="row g-3 align-items-center">
+
+                <div class="col-md-3">
+                    <div class="small-muted">Score</div>
+                    <strong>{{ attempt.score }}</strong>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="small-muted">Percentage</div>
+                    <strong>{{ "%.2f"|format(attempt.percentage or 0) }}%</strong>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="small-muted">Behaviour</div>
+                    <span class="badge
+                        {% if attempt.behaviour_status == 'Cancelled' %}
+                            text-bg-danger
+                        {% elif attempt.behaviour_status == 'Warning' %}
+                            text-bg-warning
+                        {% else %}
+                            text-bg-success
+                        {% endif %}">
+                        {{ attempt.behaviour_status }}
+                    </span>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="small-muted">Date</div>
+                    <strong>{{ attempt.started_at.strftime('%Y-%m-%d %H:%M') if attempt.started_at else '-' }}</strong>
+                </div>
+
+            </div>
+
+            <div class="text-end mt-2">
+                <span class="text-muted small">Click to view details</span>
+            </div>
+
+        </div>
+
+    </a>
+
+    {% endfor %}
+
+</div>
+
+{% endif %}
+
+
+<style>
+
+/* Breadcrumb */
+
+.breadcrumb-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.breadcrumb-link {
+    color: rgba(255,255,255,0.55);
+    text-decoration: none;
+    transition: 0.2s;
+}
+
+.breadcrumb-link:hover {
+    color: #818cf8;
+}
+
+.breadcrumb-sep {
+    color: rgba(255,255,255,0.25);
+    font-size: 11px;
+}
+
+.breadcrumb-current {
+    color: rgba(255,255,255,0.9);
+    font-weight: 600;
+}
+
+/* Header icon */
+
+.exam-header-icon {
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(251,191,36,0.2), rgba(245,158,11,0.2));
+    color: #fbbf24;
+    font-size: 26px;
+    flex-shrink: 0;
+}
+
+/* Info pills */
+
+.info-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.6);
+    font-size: 13px;
+}
+
+/* Stat cards */
+
+.stat-card-lg {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    border-radius: 12px;
+    background: rgba(30, 45, 70, 0.8);
+    border: 1px solid rgba(255,255,255,0.08);
+}
+
+.stat-card-lg h3 {
+    margin: 4px 0 0;
+    font-size: 22px;
+}
+
+.stat-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    font-size: 22px;
+    flex-shrink: 0;
+}
+
+/* Attempt card */
+
+.attempt-card {
+    padding: 16px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    transition: all 0.3s ease;
+}
+
+.attempt-card-link:hover .attempt-card {
+    background: rgba(99,102,241,0.1);
+    border-color: rgba(99,102,241,0.3);
+    transform: translateX(5px);
+}
+
+.attempt-card-link:active .attempt-card {
+    transform: translateX(2px) scale(0.98);
+}
+
+</style>
+
+{% endblock %}

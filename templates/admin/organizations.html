@@ -1,0 +1,74 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}Manage Organizations{% endblock %}
+{% set active = 'organizations' %}
+
+{% block admin_content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+  <div>
+    <h3 class="mb-0">Manage Organizations</h3>
+    <p class="small-muted mb-0">Add and manage colleges and companies</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('admin.organization_add') }}">
+    <i class="bi bi-plus-lg me-1"></i>Add Organization
+  </a>
+</div>
+
+{% if organizations %}
+<div class="panel">
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Contact Email</th>
+          <th>Contact Phone</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for org in organizations %}
+        <tr>
+          <td>{{ org.name }}</td>
+          <td>
+            <span class="badge {{ 'text-bg-primary' if org.org_type=='College' else 'text-bg-info' }}">
+              {{ org.org_type }}
+            </span>
+          </td>
+          <td>{{ org.contact_email or '-' }}</td>
+          <td>{{ org.contact_phone or '-' }}</td>
+          <td>
+            <span class="badge {{ 'text-bg-success' if org.status=='active' else 'text-bg-danger' }}">
+              {{ org.status|title }}
+            </span>
+          </td>
+          <td>{{ org.created_at.strftime("%Y-%m-%d") if org.created_at }}</td>
+          <td>
+            <a class="btn btn-sm btn-outline-light" href="{{ url_for('admin.organization_edit', org_id=org.id) }}">
+              <i class="bi bi-pencil"></i> Edit
+            </a>
+            <form method="POST" action="{{ url_for('admin.organization_delete', org_id=org.id) }}" 
+                  class="d-inline" onsubmit="return confirm('Are you sure you want to delete this organization?');">
+              <button type="submit" class="btn btn-sm btn-danger">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="panel text-center">
+  <i class="bi bi-building text-muted" style="font-size:3rem;"></i>
+  <p class="small-muted mb-0 mt-3">No organizations added yet.</p>
+  <a class="btn btn-primary mt-3" href="{{ url_for('admin.organization_add') }}">
+    <i class="bi bi-plus-lg me-1"></i>Add First Organization
+  </a>
+</div>
+{% endif %}
+{% endblock %}
