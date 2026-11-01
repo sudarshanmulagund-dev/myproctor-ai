@@ -1,32 +1,57 @@
 {% extends "admin/base.html" %}
 {% block admin_title %}Dashboard{% endblock %}
+{% set active = 'dashboard' %}
 
 {% block admin_content %}
-<h4 class="mb-4"><i class="bi bi-speedometer2 me-2 text-primary"></i>Admin Dashboard</h4>
+<div class="d-flex flex-wrap align-items-center justify-content-between mb-4">
+  <div>
+    <h3 class="mb-0"><i class="bi bi-speedometer2 me-2 text-primary"></i>Admin Operations Center</h3>
+    <p class="small-muted mb-0">System metrics, real-time proctoring status, and exam administration</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-light btn-sm" href="{{ url_for('admin.analytics') }}"><i class="bi bi-graph-up me-1"></i>Full Analytics</a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('admin.exam_create_branch') }}"><i class="bi bi-plus-lg me-1"></i>New Exam</a>
+  </div>
+</div>
 
+<!-- Primary Metrics Cards -->
 <div class="row g-3 mb-4">
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-lg-2">
     <div class="stat-card">
       <div class="icon" style="background:rgba(79,70,229,.2);color:#818cf8;"><i class="bi bi-people"></i></div>
       <div class="value">{{ students }}</div>
-      <div class="label">Registered Students</div>
+      <div class="label">Total Students</div>
     </div>
   </div>
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-lg-2">
+    <div class="stat-card">
+      <div class="icon" style="background:rgba(14,165,233,.2);color:#38bdf8;"><i class="bi bi-building"></i></div>
+      <div class="value">{{ organizations }}</div>
+      <div class="label">Organizations</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
     <div class="stat-card">
       <div class="icon" style="background:rgba(34,197,94,.2);color:#22c55e;"><i class="bi bi-journal-text"></i></div>
-      <div class="value">{{ exams }}</div>
-      <div class="label">Exams Created</div>
+      <div class="value">{{ exams }} <small class="text-success fs-6">({{ active_exams }} act)</small></div>
+      <div class="label">Total Exams</div>
     </div>
   </div>
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-lg-2">
     <div class="stat-card">
       <div class="icon" style="background:rgba(245,158,11,.2);color:#f59e0b;"><i class="bi bi-clipboard-check"></i></div>
       <div class="value">{{ attempts }}</div>
-      <div class="label">Exam Attempts</div>
+      <div class="label">Attempts Total</div>
     </div>
   </div>
-  <div class="col-6 col-md-3">
+  <div class="col-6 col-lg-2">
+    <div class="stat-card">
+      <div class="icon" style="background:rgba(16,185,129,.2);color:#34d399;"><i class="bi bi-check-circle"></i></div>
+      <div class="value">{{ completed_attempts }}</div>
+      <div class="label">Completed Exams</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
     <div class="stat-card">
       <div class="icon" style="background:rgba(239,68,68,.2);color:#ef4444;"><i class="bi bi-shield-exclamation"></i></div>
       <div class="value">{{ violations }}</div>
@@ -35,18 +60,85 @@
   </div>
 </div>
 
+<!-- Real-time Activity Feeds -->
 <div class="row g-3 mb-4">
-  <div class="col-12">
-    <div class="stat-card">
-      <div class="icon" style="background:rgba(99,102,241,.2);color:#818cf8;"><i class="bi bi-mic"></i></div>
-      <div class="value">
-        {% if audio_available %}
-          <span class="text-success"><i class="bi bi-check-circle"></i> Active</span>
-        {% else %}
-          <span class="text-muted"><i class="bi bi-x-circle"></i> Unavailable</span>
-        {% endif %}
+  <div class="col-lg-7">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="section-title mb-0"><i class="bi bi-shield-exclamation me-2 text-danger"></i>Recent Suspicious Activities</h5>
+        <a href="{{ url_for('admin.logs') }}" class="small text-decoration-none">View All Logs &rarr;</a>
       </div>
-      <div class="label">Audio Detection Status</div>
+      {% if recent_violations %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Student</th>
+              <th>Exam</th>
+              <th>Violation</th>
+              <th>Severity</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in recent_violations %}
+            <tr>
+              <td class="small-muted">{{ v.timestamp.strftime('%H:%M:%S') }}</td>
+              <td>
+                <span class="fw-bold">{{ v.attempt.student.full_name if v.attempt and v.attempt.student else 'Unknown' }}</span>
+                <span class="small-muted d-block font-monospace">{{ v.attempt.student.student_id if v.attempt and v.attempt.student else '' }}</span>
+              </td>
+              <td class="small text-truncate" style="max-width:140px;">{{ v.attempt.exam.title if v.attempt and v.attempt.exam else '-' }}</td>
+              <td><span class="badge bg-dark border border-secondary text-warning">{{ v.violation_type }}</span></td>
+              <td>
+                <span class="badge {{ 'text-bg-danger' if v.severity=='critical' else 'text-bg-warning' }}">
+                  {{ v.severity }}
+                </span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted">
+        <i class="bi bi-check-circle text-success fs-3 d-block mb-2"></i>
+        No recent suspicious violations recorded.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="section-title mb-0"><i class="bi bi-clock-history me-2 text-info"></i>Latest Exam Attempts</h5>
+        <a href="{{ url_for('admin.results') }}" class="small text-decoration-none">View Results &rarr;</a>
+      </div>
+      {% if recent_attempts %}
+      <div class="list-group list-group-flush">
+        {% for a in recent_attempts %}
+        <div class="list-group-item bg-transparent text-light border-secondary px-0 py-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <div class="fw-bold">{{ a.student.full_name if a.student else 'Student' }}</div>
+              <small class="small-muted">{{ a.exam.title if a.exam else 'Exam' }} &bull; {{ a.started_at.strftime('%d %b, %H:%M') }}</small>
+            </div>
+            <div class="text-end">
+              <span class="badge {{ 'text-bg-success' if a.status=='completed' else ('text-bg-danger' if a.status=='cancelled' else 'text-bg-primary') }}">
+                {{ a.status|title }}
+              </span>
+              <div class="small fw-bold {{ 'text-success' if a.passed else 'text-danger' }}">
+                {{ a.percentage }}%
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted">No exam attempts recorded yet.</div>
+      {% endif %}
     </div>
   </div>
 </div>
@@ -54,27 +146,25 @@
 <div class="row g-3">
   <div class="col-md-6">
     <div class="panel">
-      <h5 class="section-title mb-3"><i class="bi bi-lightning-charge me-2 text-primary"></i>Quick Actions</h5>
+      <h5 class="section-title mb-3"><i class="bi bi-lightning-charge me-2 text-primary"></i>Administration Shortcuts</h5>
       <div class="d-grid gap-2">
-        <a class="btn btn-outline-light" href="{{ url_for('admin.students') }}">Manage Students</a>
-        <a class="btn btn-outline-light" href="{{ url_for('admin.exams') }}">Create / Manage Exams &amp; Questions</a>
-        <a class="btn btn-outline-light" href="{{ url_for('admin.results') }}">View Results</a>
-        <a class="btn btn-outline-light" href="{{ url_for('admin.logs') }}">Suspicious Activity Logs</a>
-        <a class="btn btn-primary" href="{{ url_for('admin.analytics') }}">Open Analytics Dashboard</a>
+        <a class="btn btn-outline-light" href="{{ url_for('admin.organizations') }}"><i class="bi bi-building me-2"></i>Manage Organizations &amp; Institutional Access</a>
+        <a class="btn btn-outline-light" href="{{ url_for('admin.students') }}"><i class="bi bi-people me-2"></i>Manage Students Directory</a>
+        <a class="btn btn-outline-light" href="{{ url_for('admin.shortlist') }}"><i class="bi bi-person-x me-2"></i>Student Eligibility &amp; Shortlist</a>
+        <a class="btn btn-outline-light" href="{{ url_for('admin.exams') }}"><i class="bi bi-journal-text me-2"></i>Create / Manage Exams &amp; Question Papers</a>
+        <a class="btn btn-outline-light" href="{{ url_for('admin.results') }}"><i class="bi bi-clipboard-data me-2"></i>View Student Results &amp; Analytics</a>
       </div>
     </div>
   </div>
   <div class="col-md-6">
     <div class="panel">
-      <h5 class="section-title mb-3"><i class="bi bi-filetype-pdf me-2 text-primary"></i>Report Generation</h5>
+      <h5 class="section-title mb-3"><i class="bi bi-filetype-pdf me-2 text-primary"></i>Download Reports &amp; Exports</h5>
       <div class="d-grid gap-2">
-        <a class="btn btn-outline-light" href="{{ url_for('admin.report_pdf_logs') }}"><i class="bi bi-file-earmark-pdf me-1"></i>Suspicious Activity PDF</a>
-        <a class="btn btn-outline-light" href="{{ url_for('admin.report_excel_results') }}"><i class="bi bi-file-earmark-excel me-1"></i>All Results Excel</a>
-        <a class="btn btn-outline-light" href="{{ url_for('admin.report_excel_logs') }}"><i class="bi bi-file-earmark-excel me-1"></i>Violation Log Excel</a>
+        <a class="btn btn-outline-light" href="{{ url_for('admin.report_pdf_logs') }}"><i class="bi bi-file-earmark-pdf me-2 text-danger"></i>Export Suspicious Activity PDF</a>
+        <a class="btn btn-outline-light" href="{{ url_for('admin.report_excel_results') }}"><i class="bi bi-file-earmark-excel me-2 text-success"></i>Export All Exam Results (Excel)</a>
+        <a class="btn btn-outline-light" href="{{ url_for('admin.report_excel_logs') }}"><i class="bi bi-file-earmark-excel me-2 text-success"></i>Export Violation Logs (Excel)</a>
+        <a class="btn btn-primary" href="{{ url_for('admin.analytics') }}"><i class="bi bi-graph-up me-2"></i>Open Full AI Analytics Dashboard</a>
       </div>
-      <hr class="border-secondary" />
-      <p class="small-muted mb-0">Per-attempt PDF reports are available from the
-      <a href="{{ url_for('admin.results') }}">Results</a> page.</p>
     </div>
   </div>
 </div>

@@ -1,4 +1,4 @@
-from flask import Blueprint, redirect, render_template, request, session, url_for
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 
 from extensions import db
 from models import Exam, ExamAttempt, Question, Shortlist, Student, Violation

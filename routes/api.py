@@ -401,12 +401,13 @@ def exam_submit():
     attempt.cheating_score = Proctor.compute_cheating_score(weights)
     attempt.warnings = len(violations)
 
-    if data.get("cancel") or len(violations) >= 3:
+    # Check if attempt was flagged as cancelled by policy or explicit cancel request
+    if data.get("cancel") or attempt.status == "cancelled":
         attempt.status = "cancelled"
         attempt.behaviour_status = "Cancelled"
     else:
         attempt.status = "completed"
-        attempt.behaviour_status = "Warning" if attempt.warnings > 0 else "Good"
+        attempt.behaviour_status = "Warning" if attempt.cheating_score >= 35.0 or attempt.warnings >= 4 else "Good"
 
     db.session.commit()
     return jsonify({"ok": True, "attempt_id": attempt.id, "status": attempt.status})

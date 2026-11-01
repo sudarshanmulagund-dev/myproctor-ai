@@ -1,30 +1,28 @@
 Flask==3.1.3
 Flask-SQLAlchemy==3.1.1
 SQLAlchemy==2.0.51
+Flask-Mail>=0.9.1
 PyMySQL==1.2.0
+psycopg2-binary>=2.9.9
 cryptography==50.0.0
 
 # Computer Vision / AI
-opencv-contrib-python==5.0.0.93
-mediapipe          # optional: used when available (face landmarks / eye gaze)
-face-recognition==1.3.0   # optional: requires dlib (best on Linux/Anaconda Python 3.10)
+opencv-contrib-python>=4.8.0.76
 
-# Voice detection (microphone capture on Windows uses PyAudio wheels from
-# https://www.lfd.uci.edu/~gohlke/pythonlibs/  for older Python versions)
-SpeechRecognition==3.17.0
-PyAudio==0.2.14           # install separately if capture is required
+# Audio / Voice Detection (Web Audio API in browser is primary; SpeechRecognition as server fallback)
+SpeechRecognition>=3.10.0
 
 # SMS / OTP
-twilio==8.11.0
+twilio>=8.10.0
 
 # Reports
-reportlab==5.0.0
-openpyxl==3.1.5
-pandas==2.2.3
+reportlab>=4.0.0
+openpyxl>=3.1.0
+pandas>=2.1.0
 
 # Headers / misc
 Werkzeug==3.1.3
 
 # Production Server
-gunicorn==21.2.0
-gevent==23.9.1
+gunicorn>=21.2.0
+gevent>=23.9.1

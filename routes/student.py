@@ -70,6 +70,16 @@ def dashboard():
     attempts = ExamAttempt.query.filter_by(student_id=student.id)\
         .order_by(ExamAttempt.started_at.desc()).limit(10).all()
 
+    # Build shortlist lookup for this student
+    from models import Shortlist
+    shortlists = Shortlist.query.filter(
+        (Shortlist.student_id == student.id) |
+        (Shortlist.student_usn == student.student_id)
+    ).all()
+    shortlist_map = {}
+    for sl in shortlists:
+        shortlist_map[sl.organization_id] = sl.reason  # None key for admin shortlist
+
     # Build attempt usage map: exam_id -> count of finished attempts
     all_exams_shown = list(college_exams) + list(company_exams)
     attempt_counts = {}
@@ -82,7 +92,8 @@ def dashboard():
 
     return render_template("student/dashboard.html", student=student,
                            college_exams=college_exams, company_exams=company_exams,
-                           attempts=attempts, attempt_counts=attempt_counts)
+                           attempts=attempts, attempt_counts=attempt_counts,
+                           shortlist_map=shortlist_map)
 
 
 @student_bp.route("/profile")

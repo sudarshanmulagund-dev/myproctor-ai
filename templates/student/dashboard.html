@@ -23,12 +23,16 @@
         {% set exhausted = used >= max_att %}
         {% set not_open_yet = e.start_date and now() < e.start_date %}
         {% set closed = e.end_date and now() > e.end_date %}
-        {% set locked = exhausted or not_open_yet or closed %}
+        {% set sl_reason = shortlist_map.get(e.organization_id) if e.organization_id in shortlist_map else shortlist_map.get(None) %}
+        {% set is_shortlisted = sl_reason is not none and sl_reason != False %}
+        {% set locked = exhausted or not_open_yet or closed or is_shortlisted %}
         <div class="col-md-6">
           <div class="home-card" style="{{ 'opacity:.65;' if locked }}">
             <div class="d-flex justify-content-between align-items-start mb-1">
               <h6 class="mb-0">{{ e.title }}</h6>
-              {% if exhausted %}
+              {% if is_shortlisted %}
+              <span class="badge text-bg-danger ms-2"><i class="bi bi-person-x-fill me-1"></i>Ineligible</span>
+              {% elif exhausted %}
               <span class="badge text-bg-danger ms-2"><i class="bi bi-lock-fill me-1"></i>Max Attempts</span>
               {% elif closed %}
               <span class="badge text-bg-secondary ms-2"><i class="bi bi-calendar-x me-1"></i>Closed</span>
@@ -40,6 +44,11 @@
               {{ e.course }} &bull; {{ e.semester }} &bull;
               {{ e.total_questions }} questions &bull; {{ e.duration_minutes }} min
             </div>
+            {% if is_shortlisted %}
+            <div class="alert alert-danger py-1 px-2 my-2 small" style="font-size:0.75rem;">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i>Shortlisted: {{ sl_reason }}
+            </div>
+            {% endif %}
             <!-- Date window -->
             {% if e.start_date or e.end_date %}
             <div class="small-muted mb-1" style="font-size:.75rem;">
@@ -61,7 +70,7 @@
             {% if locked %}
             <button class="btn btn-secondary btn-sm" disabled>
               <i class="bi bi-lock me-1"></i>
-              {% if exhausted %}No Attempts Left{% elif closed %}Exam Closed{% else %}Not Open Yet{% endif %}
+              {% if is_shortlisted %}Shortlisted (Ineligible){% elif exhausted %}No Attempts Left{% elif closed %}Exam Closed{% else %}Not Open Yet{% endif %}
             </button>
             {% else %}
             <a class="btn btn-primary btn-sm" href="{{ url_for('student.pre_exam', exam_id=e.id) }}">
@@ -88,12 +97,16 @@
         {% set exhausted = used >= max_att %}
         {% set not_open_yet = e.start_date and now() < e.start_date %}
         {% set closed = e.end_date and now() > e.end_date %}
-        {% set locked = exhausted or not_open_yet or closed %}
+        {% set sl_reason = shortlist_map.get(e.organization_id) if e.organization_id in shortlist_map else shortlist_map.get(None) %}
+        {% set is_shortlisted = sl_reason is not none and sl_reason != False %}
+        {% set locked = exhausted or not_open_yet or closed or is_shortlisted %}
         <div class="col-md-6">
           <div class="home-card" style="{{ 'opacity:.65;' if locked }}">
             <div class="d-flex justify-content-between align-items-start mb-1">
               <h6 class="mb-0">{{ e.title }}</h6>
-              {% if exhausted %}
+              {% if is_shortlisted %}
+              <span class="badge text-bg-danger ms-2"><i class="bi bi-person-x-fill me-1"></i>Ineligible</span>
+              {% elif exhausted %}
               <span class="badge text-bg-danger ms-2"><i class="bi bi-lock-fill me-1"></i>Max Attempts</span>
               {% elif closed %}
               <span class="badge text-bg-secondary ms-2"><i class="bi bi-calendar-x me-1"></i>Closed</span>
@@ -105,6 +118,11 @@
               {{ e.course }} &bull; {{ e.semester }} &bull;
               {{ e.total_questions }} questions &bull; {{ e.duration_minutes }} min
             </div>
+            {% if is_shortlisted %}
+            <div class="alert alert-danger py-1 px-2 my-2 small" style="font-size:0.75rem;">
+              <i class="bi bi-exclamation-triangle-fill me-1"></i>Shortlisted: {{ sl_reason }}
+            </div>
+            {% endif %}
             {% if e.start_date or e.end_date %}
             <div class="small-muted mb-1" style="font-size:.75rem;">
               {% if e.start_date %}<i class="bi bi-calendar-check me-1 text-success"></i>Opens: {{ e.start_date.strftime('%d %b %Y %H:%M') }} UTC{% endif %}
@@ -124,7 +142,7 @@
             {% if locked %}
             <button class="btn btn-secondary btn-sm" disabled>
               <i class="bi bi-lock me-1"></i>
-              {% if exhausted %}No Attempts Left{% elif closed %}Exam Closed{% else %}Not Open Yet{% endif %}
+              {% if is_shortlisted %}Shortlisted (Ineligible){% elif exhausted %}No Attempts Left{% elif closed %}Exam Closed{% else %}Not Open Yet{% endif %}
             </button>
             {% else %}
             <a class="btn btn-primary btn-sm" href="{{ url_for('student.pre_exam', exam_id=e.id) }}">

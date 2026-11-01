@@ -1,15 +1,15 @@
 # ============================================================
 # ONLINE AI PROCTORING SYSTEM - Configuration
-# Defaults to MySQL. If MySQL is unreachable, the app
-# automatically falls back to a local SQLite database so the
-# project always runs on any machine.
+# Supports PostgreSQL (DATABASE_URL), MySQL, and SQLite fallback.
 # ============================================================
 
 import os
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
-# ---- MySQL credentials (edit these for your MySQL setup) ----
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
+# ---- MySQL credentials (optional) ----
 MYSQL_USER = os.environ.get("OAPS_MYSQL_USER", "root")
 MYSQL_PASSWORD = os.environ.get("OAPS_MYSQL_PASSWORD", "")
 MYSQL_HOST = os.environ.get("OAPS_MYSQL_HOST", "localhost")
@@ -24,20 +24,33 @@ SQLITE_URI = "sqlite:///" + os.path.join(BASE_DIR, "proctoring.db")
 
 
 def build_database_uri():
-    """Try MySQL first, fall back to SQLite if the server/auth fails."""
-    try:
-        import pymysql  # noqa: F401
-        pymysql.connect(
-            host=MYSQL_HOST,
-            port=int(MYSQL_PORT),
-            user=MYSQL_USER,
-            password=MYSQL_PASSWORD,
-            connect_timeout=4,
-        )
-        return MYSQL_URI, "mysql"
-    except Exception as exc:
-        print("[DB] MySQL unavailable (%s). Falling back to SQLite." % exc)
-        return SQLITE_URI, "sqlite"
+    """Resolve database URI: checks DATABASE_URL (e.g. Render/PostgreSQL), then MySQL, then SQLite."""
+    # 1. Production PostgreSQL / Cloud DB via DATABASE_URL
+    if DATABASE_URL:
+        uri = DATABASE_URL
+        if uri.startswith("postgres://"):
+            uri = uri.replace("postgres://", "postgresql://", 1)
+        engine_type = "postgresql" if "postgres" in uri else "database"
+        return uri, engine_type
+
+    # 2. Try MySQL if explicitly configured or localhost
+    if os.environ.get("OAPS_MYSQL_HOST") or os.environ.get("OAPS_MYSQL_PASSWORD"):
+        try:
+            import pymysql  # noqa: F401
+            pymysql.connect(
+                host=MYSQL_HOST,
+                port=int(MYSQL_PORT),
+                user=MYSQL_USER,
+                password=MYSQL_PASSWORD,
+                connect_timeout=2,
+            )
+            return MYSQL_URI, "mysql"
+        except Exception as exc:
+            print("[DB] MySQL unavailable (%s). Falling back to SQLite." % exc)
+            return SQLITE_URI, "sqlite"
+
+    # 3. Default safe local fallback
+    return SQLITE_URI, "sqlite"
 
 
 class Config:

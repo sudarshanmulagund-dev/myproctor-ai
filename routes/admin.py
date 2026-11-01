@@ -23,11 +23,28 @@ def _redirect_admin():
 @admin_required
 def dashboard():
     from ai.voice import voice_detector
+    students = Student.query.count()
+    organizations = Organization.query.count()
+    exams = Exam.query.count()
+    active_exams = Exam.query.filter_by(status="active").count()
+    attempts = ExamAttempt.query.count()
+    completed_attempts = ExamAttempt.query.filter_by(status="completed").count()
+    cancelled_attempts = ExamAttempt.query.filter_by(status="cancelled").count()
+    violations = Violation.query.count()
+    recent_violations = Violation.query.order_by(Violation.timestamp.desc()).limit(8).all()
+    recent_attempts = ExamAttempt.query.order_by(ExamAttempt.started_at.desc()).limit(6).all()
+
     return render_template("admin/dashboard.html",
-                           students=Student.query.count(),
-                           exams=Exam.query.count(),
-                           attempts=ExamAttempt.query.count(),
-                           violations=Violation.query.count(),
+                           students=students,
+                           organizations=organizations,
+                           exams=exams,
+                           active_exams=active_exams,
+                           attempts=attempts,
+                           completed_attempts=completed_attempts,
+                           cancelled_attempts=cancelled_attempts,
+                           violations=violations,
+                           recent_violations=recent_violations,
+                           recent_attempts=recent_attempts,
                            audio_available=voice_detector.available)
 
 
@@ -1553,11 +1570,37 @@ def shortlist_remove(id):
 
 
 # ---------------- ORGANIZATION MANAGEMENT ----------------
+def _generate_org_code(org_name):
+    import random, string
+    clean_name = "".join(c for c in org_name if c.isalnum() or c.isspace())
+    words = [w[0].upper() for w in clean_name.split() if w]
+    prefix = ("".join(words)[:3] if words else "ORG").ljust(3, "X")
+    while True:
+        code = f"{prefix}-{random.randint(100, 999)}"
+        if not Organization.query.filter_by(code=code).first():
+            return code
+
+
 @admin_bp.route("/organizations")
 @admin_required
 def organizations():
     all_orgs = Organization.query.order_by(Organization.created_at.desc()).all()
-    return render_template("admin/organizations.html", organizations=all_orgs)
+    org_data = []
+    for org in all_orgs:
+        exams_count = Exam.query.filter_by(organization_id=org.id).count()
+        students_count = Student.query.filter_by(organization_id=org.id).count()
+        attempts_count = ExamAttempt.query.join(Exam).filter(Exam.organization_id == org.id).count()
+        completed_count = ExamAttempt.query.join(Exam).filter(Exam.organization_id == org.id, ExamAttempt.status == "completed").count()
+        violations_count = Violation.query.join(ExamAttempt).join(Exam).filter(Exam.organization_id == org.id).count()
+        org_data.append({
+            "org": org,
+            "exams_count": exams_count,
+            "students_count": students_count,
+            "attempts_count": attempts_count,
+            "completed_count": completed_count,
+            "violations_count": violations_count,
+        })
+    return render_template("admin/organizations.html", organizations=all_orgs, org_data=org_data)
 
 
 @admin_bp.route("/organizations/add", methods=["GET", "POST"])
@@ -1565,28 +1608,48 @@ def organizations():
 def organization_add():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
-        org_type = request.form.get("org_type", "College")
-        contact_email = request.form.get("contact_email", "").strip()
-        contact_phone = request.form.get("contact_phone", "").strip()
+        org_type = request.form.get("org_type", "College").strip()
+        code = request.form.get("code", "").strip().upper()
+        email = request.form.get("email", "").strip()
+        phone = request.form.get("phone", "").strip()
+        website = request.form.get("website", "").strip()
+        location = request.form.get("location", "").strip()
+        hr_contact = request.form.get("hr_contact", "").strip()
         address = request.form.get("address", "").strip()
-        
-        if not name:
-            flash("Organization name is required.", "danger")
+        password = request.form.get("password", "").strip() or "org123"
+
+        if not name or not email:
+            flash("Organization name and email are required.", "danger")
             return render_template("admin/organization_form.html", org=None)
-        
+
+        if Organization.query.filter_by(email=email).first():
+            flash("An organization with this email already exists.", "danger")
+            return render_template("admin/organization_form.html", org=None)
+
+        if not code:
+            code = _generate_org_code(name)
+        elif Organization.query.filter_by(code=code).first():
+            flash("An organization with this code already exists. Please choose another code.", "danger")
+            return render_template("admin/organization_form.html", org=None)
+
         org = Organization(
             name=name,
             org_type=org_type,
-            contact_email=contact_email,
-            contact_phone=contact_phone,
+            code=code,
+            email=email,
+            phone=phone or "0000000000",
+            website=website,
+            location=location,
+            hr_contact=hr_contact,
             address=address,
             status="active"
         )
+        org.set_password(password)
         db.session.add(org)
         db.session.commit()
-        flash("Organization added successfully.", "success")
+        flash(f"Organization '{name}' added successfully with code: {code}. Default password: {password}", "success")
         return redirect(url_for("admin.organizations"))
-    
+
     return render_template("admin/organization_form.html", org=None)
 
 
@@ -1595,30 +1658,65 @@ def organization_add():
 def organization_edit(org_id):
     org = Organization.query.get_or_404(org_id)
     if request.method == "POST":
-        org.name = request.form.get("name", org.name).strip()
+        name = request.form.get("name", org.name).strip()
+        code = request.form.get("code", org.code or "").strip().upper()
+        email = request.form.get("email", org.email).strip()
+        password = request.form.get("password", "").strip()
+
+        # Check unique email excluding current org
+        existing_email = Organization.query.filter_by(email=email).first()
+        if existing_email and existing_email.id != org.id:
+            flash("Another organization is already registered with this email.", "danger")
+            return render_template("admin/organization_form.html", org=org)
+
+        # Check unique code excluding current org
+        if code:
+            existing_code = Organization.query.filter_by(code=code).first()
+            if existing_code and existing_code.id != org.id:
+                flash("Another organization is already using this code.", "danger")
+                return render_template("admin/organization_form.html", org=org)
+
+        org.name = name
         org.org_type = request.form.get("org_type", org.org_type)
-        org.contact_email = request.form.get("contact_email", org.contact_email).strip()
-        org.contact_phone = request.form.get("contact_phone", org.contact_phone).strip()
+        org.code = code or org.code
+        org.email = email
+        org.phone = request.form.get("phone", org.phone).strip()
+        org.website = request.form.get("website", org.website).strip()
+        org.location = request.form.get("location", org.location).strip()
+        org.hr_contact = request.form.get("hr_contact", org.hr_contact).strip()
         org.address = request.form.get("address", org.address).strip()
         org.status = request.form.get("status", org.status)
+        if password:
+            org.set_password(password)
         db.session.commit()
-        flash("Organization updated successfully.", "success")
+        flash(f"Organization '{org.name}' updated successfully.", "success")
         return redirect(url_for("admin.organizations"))
-    
+
     return render_template("admin/organization_form.html", org=org)
+
+
+@admin_bp.route("/organizations/toggle-status/<int:org_id>", methods=["POST"])
+@admin_required
+def organization_toggle_status(org_id):
+    org = Organization.query.get_or_404(org_id)
+    org.status = "inactive" if org.status == "active" else "active"
+    db.session.commit()
+    flash(f"Organization '{org.name}' is now {org.status}.", "info")
+    return redirect(url_for("admin.organizations"))
 
 
 @admin_bp.route("/organizations/delete/<int:org_id>", methods=["POST"])
 @admin_required
 def organization_delete(org_id):
     org = Organization.query.get_or_404(org_id)
-    # Check if organization has exams
     exam_count = Exam.query.filter_by(organization_id=org.id).count()
-    if exam_count > 0:
-        flash(f"Cannot delete organization. It has {exam_count} associated exams.", "danger")
+    student_count = Student.query.filter_by(organization_id=org.id).count()
+    if exam_count > 0 or student_count > 0:
+        flash(f"Cannot delete '{org.name}'. It has {exam_count} associated exams and {student_count} registered students. Deactivate it instead.", "danger")
         return redirect(url_for("admin.organizations"))
-    
+
     db.session.delete(org)
     db.session.commit()
     flash("Organization deleted successfully.", "success")
+    return redirect(url_for("admin.organizations"))
     return redirect(url_for("admin.organizations"))

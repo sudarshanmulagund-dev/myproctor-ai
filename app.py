@@ -2,12 +2,14 @@
 # ONLINE AI PROCTORING SYSTEM - Flask application entry point
 # Run:  python app.py
 # ============================================================
+from datetime import datetime
 import os
 
-from flask import Flask
+from flask import Flask, jsonify
 
 from config import Config, build_database_uri
 from extensions import db
+from models import safe_upgrade_schema
 from routes.admin import admin_bp
 from routes.api import api_bp
 from routes.auth import auth_bp
@@ -48,12 +50,26 @@ def create_app():
 
     with app.app_context():
         db.create_all()
+        safe_upgrade_schema(app)
         from seed import seed_data
         seed_data(app)
 
+    @app.route("/health")
+    def health_check():
+        return jsonify({
+            "status": "healthy",
+            "service": "Online AI Proctoring System",
+            "db_engine": app.config.get("DB_ENGINE", "sqlite"),
+            "timestamp": datetime.utcnow().isoformat()
+        }), 200
+
     @app.context_processor
     def inject_globals():
-        return {"db_engine": app.config.get("DB_ENGINE", "mysql")}
+        return {
+            "db_engine": app.config.get("DB_ENGINE", "sqlite"),
+            "now": datetime.utcnow,
+            "datetime": datetime,
+        }
 
     return app
 

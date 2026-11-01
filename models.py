@@ -12,9 +12,13 @@ class Organization(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), nullable=False)
-    org_type = db.Column(db.String(50), nullable=False)  # 'college', 'company', 'other'
+    org_type = db.Column(db.String(50), nullable=False)  # 'College', 'Company', 'University'
+    code = db.Column(db.String(20), unique=True, nullable=True, index=True)  # Organization access code for students
     email = db.Column(db.String(120), nullable=False, unique=True)
     phone = db.Column(db.String(20), nullable=False)
+    website = db.Column(db.String(255), nullable=True)
+    location = db.Column(db.String(255), nullable=True)
+    hr_contact = db.Column(db.String(120), nullable=True)
     address = db.Column(db.Text, nullable=True)
     password_hash = db.Column(db.String(255), nullable=False)
     status = db.Column(db.String(20), default="active")  # active / inactive
@@ -23,6 +27,22 @@ class Organization(db.Model):
     students = db.relationship("Student", backref="organization", lazy=True)
     exams = db.relationship("Exam", backref="organization", lazy=True)
 
+    @property
+    def contact_email(self):
+        return self.email
+
+    @contact_email.setter
+    def contact_email(self, val):
+        self.email = val
+
+    @property
+    def contact_phone(self):
+        return self.phone
+
+    @contact_phone.setter
+    def contact_phone(self, val):
+        self.phone = val
+
     def set_password(self, pw):
         self.password_hash = generate_password_hash(pw)
 
@@ -30,7 +50,7 @@ class Organization(db.Model):
         return check_password_hash(self.password_hash, pw)
 
     def __repr__(self):
-        return "<Organization %s>" % self.name
+        return "<Organization %s (%s)>" % (self.name, self.code or "NO-CODE")
 
 
 class Admin(db.Model):
@@ -62,6 +82,7 @@ class Student(db.Model):
     student_id = db.Column(db.String(30), unique=True, nullable=False, index=True)
     email = db.Column(db.String(120), unique=True, nullable=False)
     phone_number = db.Column(db.String(20), nullable=True)
+    dob = db.Column(db.String(20), nullable=True)           # Date of birth (YYYY-MM-DD)
     course = db.Column(db.String(120), nullable=False)
     department = db.Column(db.String(120), nullable=False)
     semester = db.Column(db.String(20), nullable=False)
@@ -240,3 +261,67 @@ class Shortlist(db.Model):
 
     def __repr__(self):
         return "<Shortlist %s - %s>" % (self.student_usn or self.student.student_id if self.student else "Unknown", self.reason)
+
+
+def safe_upgrade_schema(app):
+    """Safely upgrades database schema for SQLite, MySQL, and PostgreSQL without dropping tables or losing data."""
+    with app.app_context():
+        from sqlalchemy import inspect, text
+        try:
+            inspector = inspect(db.engine)
+            tables = inspector.get_table_names()
+
+            # 1. Organization table columns
+            if "organization" in tables:
+                columns = [c["name"] for c in inspector.get_columns("organization")]
+                if "code" not in columns:
+                    db.session.execute(text("ALTER TABLE organization ADD COLUMN code VARCHAR(20)"))
+                    db.session.commit()
+                if "website" not in columns:
+                    db.session.execute(text("ALTER TABLE organization ADD COLUMN website VARCHAR(255)"))
+                    db.session.commit()
+                if "location" not in columns:
+                    db.session.execute(text("ALTER TABLE organization ADD COLUMN location VARCHAR(255)"))
+                    db.session.commit()
+                if "hr_contact" not in columns:
+                    db.session.execute(text("ALTER TABLE organization ADD COLUMN hr_contact VARCHAR(120)"))
+                    db.session.commit()
+
+            # 2. Student table columns
+            if "student" in tables:
+                columns = [c["name"] for c in inspector.get_columns("student")]
+                if "dob" not in columns:
+                    db.session.execute(text("ALTER TABLE student ADD COLUMN dob VARCHAR(20)"))
+                    db.session.commit()
+                if "organization_id" not in columns:
+                    db.session.execute(text("ALTER TABLE student ADD COLUMN organization_id INTEGER"))
+                    db.session.commit()
+
+            # 3. Exam table columns
+            if "exam" in tables:
+                columns = [c["name"] for c in inspector.get_columns("exam")]
+                if "exam_code" not in columns:
+                    db.session.execute(text("ALTER TABLE exam ADD COLUMN exam_code VARCHAR(20)"))
+                    db.session.commit()
+                if "organization_id" not in columns:
+                    db.session.execute(text("ALTER TABLE exam ADD COLUMN organization_id INTEGER"))
+                    db.session.commit()
+                if "max_attempts" not in columns:
+                    db.session.execute(text("ALTER TABLE exam ADD COLUMN max_attempts INTEGER DEFAULT 3"))
+                    db.session.commit()
+
+            # 4. Generate org codes for existing organizations lacking one
+            orgs = Organization.query.all()
+            changed = False
+            for org in orgs:
+                if not org.code:
+                    clean_name = "".join(c for c in org.name if c.isalnum() or c.isspace())
+                    words = [w[0].upper() for w in clean_name.split() if w]
+                    prefix = ("".join(words)[:3] if words else "ORG").ljust(3, "X")
+                    org.code = f"{prefix}-{org.id:03d}"
+                    changed = True
+            if changed:
+                db.session.commit()
+        except Exception as exc:
+            db.session.rollback()
+            print(f"[Schema Upgrade] Notice: {exc}")

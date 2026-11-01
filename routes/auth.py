@@ -340,6 +340,7 @@ def register():
         full_name = data.get("full_name", "").strip()
         email = data.get("email", "").strip()
         phone_number = data.get("phone_number", "").strip()
+        dob = data.get("dob", "").strip()
         org_code = data.get("org_code", "").strip()
         course = data.get("course", "").strip()
         department = data.get("department", "").strip()
@@ -376,6 +377,7 @@ def register():
             student_id=student_id,
             email=email,
             phone_number=phone_number,
+            dob=dob,
             organization_id=organization_id,
             course=course,
             department=department,

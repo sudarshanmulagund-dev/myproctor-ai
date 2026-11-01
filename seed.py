@@ -19,21 +19,25 @@ def seed_data(app):
         # ---- Demo Organizations ----
         if Organization.query.count() == 0:
             organizations = [
-                ("Tech Company", "tech@company.com", "Company", "active", "tech123"),
-                ("Engineering College", "engg@college.edu", "College", "active", "engg123"),
-                ("University", "univ@university.edu", "University", "active", "univ123"),
+                ("Tech Company", "TECH-001", "tech@company.com", "Company", "https://techcorp.example.com", "Silicon Valley, CA", "hr@techcorp.example.com", "active", "tech123"),
+                ("Engineering College", "ENG-001", "engg@college.edu", "College", "https://enggcollege.edu", "Bangalore, India", "dean@enggcollege.edu", "active", "engg123"),
+                ("University", "UNIV-001", "univ@university.edu", "University", "https://university.edu", "Boston, MA", "contact@university.edu", "active", "univ123"),
             ]
-            for name, email, org_type, status, password in organizations:
+            for name, code, email, org_type, website, location, hr_contact, status, password in organizations:
                 org = Organization(
                     name=name,
+                    code=code,
                     email=email,
-                    phone="1234567890",  # Required field
+                    phone="1234567890",
+                    website=website,
+                    location=location,
+                    hr_contact=hr_contact,
                     org_type=org_type,
                     status=status,
                 )
                 org.set_password(password)
                 db.session.add(org)
-                print(f"[seed] Created demo organization -> {name} / {password} ({email})")
+                print(f"[seed] Created demo organization -> {name} ({code}) / {password} ({email})")
 
         # ---- Demo students (no face data; logs in with id + password) ----
         if Student.query.count() == 0:

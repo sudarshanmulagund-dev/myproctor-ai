@@ -31,14 +31,20 @@
         <label class="form-label">Email</label>
         <input type="email" class="form-control" name="email" required placeholder="you@college.edu" />
       </div>
-      <div class="mb-3">
-        <label class="form-label">Phone Number</label>
-        <input type="text" class="form-control" name="phone_number" required placeholder="e.g. +91 9876543210" />
+      <div class="row g-3 mb-3">
+        <div class="col-6">
+          <label class="form-label">Phone Number</label>
+          <input type="text" class="form-control" name="phone_number" required placeholder="e.g. +91 9876543210" />
+        </div>
+        <div class="col-6">
+          <label class="form-label">Date of Birth</label>
+          <input type="date" class="form-control" name="dob" />
+        </div>
       </div>
       <div class="mb-3">
         <label class="form-label">Organization Code (Optional)</label>
-        <input type="text" class="form-control" name="org_code" placeholder="Enter your college/company code" />
-        <small class="text-muted">If provided, you will only see exams from this organization.</small>
+        <input type="text" class="form-control" name="org_code" placeholder="Enter college/company code (e.g. ENG-001)" style="text-transform:uppercase;" />
+        <small class="text-muted">If provided, you will be enrolled under your institution.</small>
       </div>
       <div class="row g-3 mb-3">
         <div class="col-6">

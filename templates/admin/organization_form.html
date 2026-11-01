@@ -18,42 +18,69 @@
     <div class="row">
       <div class="col-md-6 mb-3">
         <label class="form-label">Organization Name *</label>
-        <input type="text" class="form-control" name="name" value="{{ org.name if org else '' }}" required>
+        <input type="text" class="form-control" name="name" value="{{ org.name if org else '' }}" required placeholder="e.g. Harvard University or Infosys">
       </div>
-      <div class="col-md-6 mb-3">
+      <div class="col-md-3 mb-3">
         <label class="form-label">Organization Type</label>
         <select class="form-select" name="org_type">
           <option value="College" {{ 'selected' if org and org.org_type=='College' else '' }}>College</option>
           <option value="Company" {{ 'selected' if org and org.org_type=='Company' else '' }}>Company</option>
+          <option value="University" {{ 'selected' if org and org.org_type=='University' else '' }}>University</option>
         </select>
+      </div>
+      <div class="col-md-3 mb-3">
+        <label class="form-label">Organization Code</label>
+        <input type="text" class="form-control" name="code" value="{{ org.code if org else '' }}" placeholder="Leave blank to auto-generate" style="text-transform:uppercase;">
+        <small class="small-muted">Used by students during registration</small>
       </div>
     </div>
     
     <div class="row">
       <div class="col-md-6 mb-3">
-        <label class="form-label">Contact Email</label>
-        <input type="email" class="form-control" name="contact_email" value="{{ org.contact_email if org else '' }}">
+        <label class="form-label">Official / Contact Email *</label>
+        <input type="email" class="form-control" name="email" value="{{ org.email if org else '' }}" required placeholder="admin@organization.com">
       </div>
       <div class="col-md-6 mb-3">
-        <label class="form-label">Contact Phone</label>
-        <input type="tel" class="form-control" name="contact_phone" value="{{ org.contact_phone if org else '' }}">
+        <label class="form-label">Phone Number</label>
+        <input type="tel" class="form-control" name="phone" value="{{ org.phone if org else '' }}" placeholder="e.g. +1 555-0199">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-4 mb-3">
+        <label class="form-label">Website</label>
+        <input type="url" class="form-control" name="website" value="{{ org.website if org else '' }}" placeholder="https://example.com">
+      </div>
+      <div class="col-md-4 mb-3">
+        <label class="form-label">Location / City</label>
+        <input type="text" class="form-control" name="location" value="{{ org.location if org else '' }}" placeholder="e.g. Bangalore, India">
+      </div>
+      <div class="col-md-4 mb-3">
+        <label class="form-label">HR / Contact Person</label>
+        <input type="text" class="form-control" name="hr_contact" value="{{ org.hr_contact if org else '' }}" placeholder="e.g. Jane Doe (HR Lead)">
       </div>
     </div>
     
-    <div class="mb-3">
-      <label class="form-label">Address</label>
-      <textarea class="form-control" name="address" rows="3">{{ org.address if org else '' }}</textarea>
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label">Account Password {{ '(Leave blank to keep current)' if org else '(Default: org123)' }}</label>
+        <input type="password" class="form-control" name="password" placeholder="{{ '••••••••' if org else 'Enter password or leave blank for default' }}">
+      </div>
+      {% if org %}
+      <div class="col-md-6 mb-3">
+        <label class="form-label">Status</label>
+        <select class="form-select" name="status">
+          <option value="active" {{ 'selected' if org.status=='active' else '' }}>Active</option>
+          <option value="inactive" {{ 'selected' if org.status=='inactive' else '' }}>Inactive</option>
+        </select>
+      </div>
+      {% endif %}
     </div>
-    
-    {% if org %}
+
     <div class="mb-3">
-      <label class="form-label">Status</label>
-      <select class="form-select" name="status">
-        <option value="active" {{ 'selected' if org.status=='active' else '' }}>Active</option>
-        <option value="inactive" {{ 'selected' if org.status=='inactive' else '' }}>Inactive</option>
-      </select>
+      <label class="form-label">Full Address</label>
+      <textarea class="form-control" name="address" rows="2" placeholder="Full postal address or campus location">{{ org.address if org else '' }}</textarea>
     </div>
-    {% endif %}
     
     <div class="d-flex gap-2">
       <button type="submit" class="btn btn-primary">
