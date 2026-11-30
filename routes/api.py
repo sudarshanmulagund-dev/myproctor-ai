@@ -71,156 +71,133 @@ def face_capture():
 
 
 # ============================================================
-# FACE: verification at login
-# Compare ONLY with the face registered for this student
+# FACE: verification at login (strict, single-student LBPH)
 # ============================================================
 @api_bp.route("/api/face/verify", methods=["POST"])
 def face_verify():
-    data = request.get_json(silent=True) or {}
-
+    from ai.face_engine import VERIFY_THRESHOLD_LOGIN
+    data       = request.get_json(silent=True) or {}
     student_id = (data.get("student_id") or "").strip()
-    image = data.get("image", "")
+    image      = data.get("image", "")
 
-    # --------------------------------------------------------
-    # 1. Validate Student ID
-    # --------------------------------------------------------
     if not student_id:
-        return jsonify({
-            "ok": False,
-            "error": "Student ID is required."
-        })
+        return jsonify({"ok": False, "error": "Student ID is required."})
 
     student = Student.query.filter_by(student_id=student_id).first()
-
     if not student:
-        return jsonify({
-            "ok": False,
-            "error": "Student account not found."
-        })
+        return jsonify({"ok": False, "error": "Student account not found."})
 
-    # --------------------------------------------------------
-    # 2. Make sure this student has registered a face
-    # --------------------------------------------------------
     if not student.face_image or not student.has_face_data:
-        return jsonify({
-            "ok": False,
-            "error": "No registered face found for this account."
-        })
+        return jsonify({"ok": False, "error": "No registered face found for this account."})
 
-    # --------------------------------------------------------
-    # 3. Decode live camera image
-    # --------------------------------------------------------
     frame = face_engine.frame_from_b64(image)
-
     if frame is None:
-        return jsonify({
-            "ok": False,
-            "error": "Camera connection failed. Please ensure webcam permissions are allowed and try again."
-        })
+        return jsonify({"ok": False,
+                        "error": "Camera connection failed. Please allow webcam permissions."})
 
-    # --------------------------------------------------------
-    # 4. Detect faces in live image
-    # --------------------------------------------------------
     faces = face_engine.detect_faces(frame)
-
     if len(faces) == 0:
-        return jsonify({
-            "ok": False,
-            "error": "Please look directly at the camera. Your face is not visible."
-        })
-
-    # Don't allow multiple people during authentication
+        return jsonify({"ok": False,
+                        "error": "Face not visible. Please look directly at the camera."})
     if len(faces) > 1:
-        return jsonify({
-            "ok": False,
-            "error": "Multiple faces detected! Only the registered student must be in front of the camera."
-        })
+        return jsonify({"ok": False,
+                        "error": "Multiple faces detected! Only the registered student may be present."})
 
-    # --------------------------------------------------------
-    # 4.5. Check if student is looking at the camera (gaze detection)
-    # --------------------------------------------------------
-    analysis = face_engine.analyze(image)
-    print(f"[Face Verify] Gaze analysis: {analysis}")
-    print(f"[Face Verify] Face count: {analysis.get('face_count')}")
-    print(f"[Face Verify] Eyes detected: {analysis.get('eyes_detected')}")
-    print(f"[Face Verify] Head offset: {analysis.get('head_offset')}")
-    print(f"[Face Verify] Gaze OK: {analysis.get('gaze_ok')}")
-    
-    # Check if face is available
-    if not analysis.get("available", True):
-        print("[Face Verify] Face not available")
-        return jsonify({
-            "ok": False,
-            "error": "Face not properly detected. Please position your face clearly in the camera view."
-        })
-    
-    # Direct head offset check - realistic threshold for login
+    # Gaze check at login
+    analysis    = face_engine.analyze(image, attempt_id=0)
     head_offset = analysis.get("head_offset", 0)
-    if head_offset > 50:
-        print(f"[Face Verify] Head offset too high: {head_offset} - rejecting")
-        return jsonify({
-            "ok": False,
-            "error": f"Please look directly at the camera. Your face is off-center (offset: {head_offset}%)."
-        })
+    if head_offset > 52:
+        return jsonify({"ok": False,
+                        "error": "Please look directly at the camera. Face is off-center."})
 
-    # --------------------------------------------------------
-    # 5. Extract the live face
-    # --------------------------------------------------------
     live_face, err = face_engine.best_face_b64(frame)
-
     if live_face is None:
-        return jsonify({
-            "ok": False,
-            "error": "Could not extract face image. Please face the camera clearly."
-        })
+        return jsonify({"ok": False,
+                        "error": "Could not extract face. Please face the camera clearly."})
 
-    # --------------------------------------------------------
-    # 6. Build recognizer using ONLY this student's face
-    # --------------------------------------------------------
     try:
-        samples = [
-            (student.face_image, 0)
-        ]
-
-        recognizer = FaceEngine.build_recognizer(samples)
-
-        # Threshold 90.0: Realistic LBPH distance for single-sample face matching on webcams.
+        recognizer            = FaceEngine.build_recognizer([(student.face_image, 0)])
         label, confidence, ok = FaceEngine.verify(
-            recognizer,
-            live_face,
-            threshold=90.0
+            recognizer, live_face, threshold=VERIFY_THRESHOLD_LOGIN
         )
-        
-        print(f"[Face Verify] Student: {student_id}, Label: {label}, Confidence: {confidence}, OK: {ok}")
-
     except Exception as exc:
-        print(f"[Face Verify] Exception: {exc}")
-        return jsonify({
-            "ok": False,
-            "error": f"Face recognition error: {exc}"
-        })
+        return jsonify({"ok": False, "error": f"Face recognition error: {exc}"})
 
-    # --------------------------------------------------------
-    # 7. Strict verification
-    # --------------------------------------------------------
     if label != 0 or not ok:
-        print(f"[Face Verify] Verification failed: label={label}, ok={ok}, confidence={confidence}")
-        return jsonify({
-            "ok": False,
-            "error": "Face does not match the registered student. Please ensure good lighting and face the camera directly."
-        })
+        return jsonify({"ok": False,
+                        "error": "Face does not match the registered student. "
+                                 "Ensure good lighting and face the camera directly.",
+                        "confidence": round(float(confidence), 2)})
 
-    # --------------------------------------------------------
-    # 8. Successful verification
-    # --------------------------------------------------------
     session["face_verified_student"] = student.id
+    return jsonify({"ok": True, "message": "Face verified successfully!",
+                    "student_id": student.student_id,
+                    "confidence": round(float(confidence), 2)})
 
-    return jsonify({
-        "ok": True,
-        "message": "Face verified successfully!",
-        "student_id": student.student_id,
-        "confidence": round(float(confidence), 2)
-    })
+
+# ============================================================
+# FACE: pre-exam identity gate (called from pre_exam page)
+# Verifies the LOGGED-IN student's face before allowing exam start.
+# ============================================================
+@api_bp.route("/api/face/verify_identity", methods=["POST"])
+def face_verify_identity():
+    """
+    Pre-exam face gate.
+    The logged-in student submits a live frame; if it doesn't match their
+    enrolled face the client blocks the Start Exam button.
+    Returns: {ok, verified, message, confidence}
+    """
+    from ai.face_engine import VERIFY_THRESHOLD_LOGIN
+    student = _student_from_session()
+    if not student:
+        return jsonify({"ok": False, "error": "Not authenticated."}), 401
+
+    if not student.has_face_data:
+        # No face enrolled → skip gate (login already verified password)
+        return jsonify({"ok": True, "verified": True,
+                        "message": "Face registration not completed — skipping gate."})
+
+    data  = request.get_json(silent=True) or {}
+    image = data.get("image", "")
+
+    frame = face_engine.frame_from_b64(image)
+    if frame is None:
+        return jsonify({"ok": False, "verified": False,
+                        "error": "Camera error. Please allow webcam access."})
+
+    faces = face_engine.detect_faces(frame)
+    if len(faces) == 0:
+        return jsonify({"ok": False, "verified": False,
+                        "error": "Face not visible. Look straight at the camera."})
+    if len(faces) > 1:
+        return jsonify({"ok": False, "verified": False,
+                        "error": "Multiple people detected. Only you may be present."})
+
+    live_face, _ = face_engine.best_face_b64(frame)
+    if not live_face:
+        return jsonify({"ok": False, "verified": False,
+                        "error": "Could not extract face. Adjust lighting and try again."})
+
+    try:
+        recognizer            = FaceEngine.build_recognizer([(student.face_image, 0)])
+        label, confidence, ok = FaceEngine.verify(
+            recognizer, live_face, threshold=VERIFY_THRESHOLD_LOGIN
+        )
+    except Exception as exc:
+        return jsonify({"ok": False, "verified": False,
+                        "error": f"Verification error: {exc}"})
+
+    if label == 0 and ok:
+        session["face_verified_student"] = student.id
+        return jsonify({"ok": True, "verified": True,
+                        "message": f"Identity confirmed. Welcome, {student.full_name}!",
+                        "confidence": round(float(confidence), 2)})
+
+    return jsonify({"ok": False, "verified": False,
+                    "confidence": round(float(confidence), 2),
+                    "error": "Your face does not match the registered student. "
+                             "Ensure good lighting and face the camera directly."})
+
 
 # ============================================================
 # EXAM: start attempt -> returns attempt + randomized questions
@@ -469,7 +446,9 @@ def proctor_event():
 
 
 # ============================================================
-# PROCTOR: camera frame analysis (OpenCV / MediaPipe)
+# PROCTOR: camera frame analysis (OpenCV / MediaPipe) — v2
+# Upgraded: strict identity verification, identity-block signal,
+#           attempt_id passed to FaceEngine for time-window gaze.
 # ============================================================
 @api_bp.route("/api/proctor/frame", methods=["POST"])
 def proctor_frame():
@@ -479,90 +458,105 @@ def proctor_frame():
 
     data = request.get_json(silent=True) or {}
     attempt_id = data.get("attempt_id")
-    image = data.get("image", "")
+    image      = data.get("image", "")
 
     attempt = ExamAttempt.query.get(attempt_id)
     if not attempt or attempt.student_id != student.id:
         return jsonify({"ok": False}), 404
 
     if attempt.status in ("cancelled", "completed"):
-        return jsonify({"ok": True, "cancelled": attempt.status == "cancelled", "alerts": []})
+        return jsonify({"ok": True, "cancelled": attempt.status == "cancelled",
+                        "alerts": [], "identity_blocked": False})
 
     frame = face_engine.frame_from_b64(image)
     if frame is None:
         return jsonify({"ok": False, "error": "bad frame"})
 
-    analysis = face_engine.analyze(image)
+    # Pass attempt_id so FaceEngine can maintain per-attempt gaze timers
+    analysis = face_engine.analyze(image, attempt_id=attempt.id)
     p = Proctor(attempt)
-    # identity verification (face recognition) continuously
+
+    # ── Strict identity verification ─────────────────────────────────────
+    # Build a recogniser from ONLY this student's enrolled face (label 0).
+    # Compare every live frame face against label 0.
+    # face_ok=True  → matches the enrolled student → no identity issue
+    # face_ok=False → face present but doesn't match → potential impersonation
     face_ok = True
     if student.has_face_data:
         try:
-            # Only compare against the current student's enrolled face (label 0)
-            # This avoids cross-student false positives from a multi-student recognizer.
-            samples = [(student.face_image, 0)]
-            recognizer = FaceEngine.build_recognizer(samples)
-            live, err = face_engine.best_face_b64(frame)
+            from ai.face_engine import FaceEngine as _FE, VERIFY_THRESHOLD_PROCTOR
+            samples    = [(student.face_image, 0)]
+            recognizer = _FE.build_recognizer(samples)
+            live, err  = face_engine.best_face_b64(frame)
             if live:
-                label, conf, ok = FaceEngine.verify(recognizer, live, threshold=95.0)
-                # Accept if this frame's face matches student (label==0) within threshold
+                label, conf, ok = _FE.verify(
+                    recognizer, live, threshold=VERIFY_THRESHOLD_PROCTOR
+                )
+                # Accept only if the best matching face is label 0 (this student)
                 face_ok = (label == 0 and ok)
-            # If no face extracted this frame, don't flag mismatch (face_missing covers it)
+            # If no face extracted from live frame, do NOT flag mismatch —
+            # face_missing violation handles the "no face" case separately.
         except Exception:
-            face_ok = True
+            face_ok = True   # verification error → give benefit of the doubt
 
     violations = p.evaluate_frame(analysis, face_ok=face_ok)
-    # Persist gaze/identity bad-count state immediately so it carries over
-    # to the next frame even if no violation is fired this round.
-    db.session.commit()
-    
-    # Check for object detection violations
-    objects_detected = analysis.get("objects_detected", [])
-    object_violations = p.evaluate_objects(objects_detected)
+
+    # ── Object detection violations ───────────────────────────────────────
+    objects_detected    = analysis.get("objects_detected", [])
+    object_violations   = p.evaluate_objects(objects_detected)
     violations.extend(object_violations)
-    
-    alerts = []
-    cancelled = False
+
+    alerts           = []
+    cancelled        = False
+    identity_blocked = p.is_identity_blocked()
+
     if violations:
-        # log violations from this frame with screenshot
         for v in violations:
-            vrec = Violation(attempt_id=attempt.id,
-                             violation_type=v["type"],
-                             message=v["message"],
-                             severity=v["severity"],
-                             weight=v["weight"],
-                             screenshot=image)  # Capture screenshot on violation
+            vrec = Violation(
+                attempt_id     = attempt.id,
+                violation_type = v["type"],
+                message        = v["message"],
+                severity       = v["severity"],
+                weight         = v["weight"],
+                screenshot     = image,
+            )
             db.session.add(vrec)
         attempt.warnings += len(violations)
         db.session.commit()
-        final_weights = [x.weight for x in attempt.violations]
+
+        final_weights         = [x.weight for x in attempt.violations]
         attempt.cheating_score = Proctor.compute_cheating_score(final_weights)
         db.session.commit()
-        att_viol = Violation.query.filter_by(attempt_id=attempt.id).count()
-        
-        # Check each violation type for cancellation
+
+        att_viol_count = Violation.query.filter_by(attempt_id=attempt.id).count()
+
+        # Determine cancellation (check in severity order)
         for v in violations:
-            cancelled, remaining, text = p.apply_event({"weight": 1}, att_viol - 1, violation_type=v["type"])
+            cancelled, remaining, text = p.apply_event(
+                v, att_viol_count - 1, violation_type=v["type"]
+            )
             if cancelled:
                 break
 
-        # build alert for the most specific violation
-        first = violations[0]
-        alerts.append({"severity": first["severity"], "message": first["message"]})
+        # Build client alert list (all violations, not just first)
+        for v in violations:
+            alerts.append({"severity": v["severity"], "message": v["message"]})
 
     if cancelled:
-        attempt.status = "cancelled"
+        attempt.status           = "cancelled"
         attempt.behaviour_status = "Cancelled"
         db.session.commit()
 
     return jsonify({
-        "ok": True,
-        "cancelled": cancelled,
-        "alerts": alerts,
-        "face_count": analysis.get("face_count", 0),
-        "gaze_ok": analysis.get("gaze_ok", True),
-        "head_offset": analysis.get("head_offset", 0),
+        "ok":               True,
+        "cancelled":        cancelled,
+        "alerts":           alerts,
+        "face_count":       analysis.get("face_count", 0),
+        "gaze_ok":          analysis.get("gaze_ok", True),
+        "head_offset":      analysis.get("head_offset", 0),
         "objects_detected": objects_detected,
+        "face_verified":    face_ok,
+        "identity_blocked": identity_blocked,  # client shows ID-error overlay when True
     })
 
 

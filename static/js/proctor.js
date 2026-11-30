@@ -1,74 +1,118 @@
 // ============================================================
-// BROWSER-SIDE AI PROCTOR
-// Handles: tab switching, fullscreen exit, browser minimise,
-//          real-time webcam frame analysis + fast alerts,
-//          human voice detection (warning-only, never cancel).
-// Strict Cancellation: Only on 2 phone detections or 2 minimises.
-// Gaze / looking away / voice: Shows fast warning alerts only.
+// BROWSER-SIDE AI PROCTOR  — v2  (Smart Cheat Detection)
+// ─────────────────────────────────────────────────────────
+// Improvements (Nov 2026):
+//   • Identity-block overlay: when server reports identity_blocked=true,
+//     a full-screen overlay pauses the exam and demands re-verification.
+//   • Multiple-face alert: immediate critical banner + sound.
+//   • Gaze away: shown as a warning banner only (never cancels).
+//   • Object detection (phone/book): server confirms with multi-frame
+//     debounce before firing; client shows critical/warning accordingly.
+//   • Event cooldown prevents duplicate browser events within 2 s.
+//   • Voice detection: warning-only, 12 s cooldown between warnings.
 // ============================================================
 (function () {
   "use strict";
 
-  var attemptId = document.getElementById("attemptId").value;
+  var attemptId  = document.getElementById("attemptId").value;
   var faceEnabled = document.getElementById("faceEnabled").value === "1";
-  var maxWarnings = 3;
 
-  var warnings = 0;
-  var alertEl = document.getElementById("proctorAlert");
-  var bannerEl = document.getElementById("fastNotificationBanner");
-  var bannerText = document.getElementById("bannerText");
-  var bannerIcon = document.getElementById("bannerIcon");
+  var alertEl        = document.getElementById("proctorAlert");
+  var bannerEl       = document.getElementById("fastNotificationBanner");
+  var bannerText     = document.getElementById("bannerText");
+  var bannerIcon     = document.getElementById("bannerIcon");
   var tabBlockOverlay = document.getElementById("tabBlockOverlay");
 
-  var camEl = document.getElementById("proctCam");
+  var camEl    = document.getElementById("proctCam");
   var camStream = null;
-  var camTimer = null;
+  var camTimer  = null;
   var bannerTimeout = null;
 
-  // ---------- Web Audio API Beep for Fast Warning Alerts ----------
+  // ── Identity-block overlay (injected if not present) ──────────────────
+  var idBlockOverlay = document.getElementById("identityBlockOverlay");
+  if (!idBlockOverlay) {
+    idBlockOverlay = document.createElement("div");
+    idBlockOverlay.id = "identityBlockOverlay";
+    idBlockOverlay.style.cssText = [
+      "position:fixed;top:0;left:0;width:100vw;height:100vh;",
+      "background:rgba(10,10,30,0.97);z-index:11000;",
+      "display:none;align-items:center;justify-content:center;",
+      "flex-direction:column;backdrop-filter:blur(12px);"
+    ].join("");
+    idBlockOverlay.innerHTML = [
+      '<div style="max-width:480px;text-align:center;padding:40px;',
+        'background:#1e293b;border-radius:16px;border:2px solid #ef4444;',
+        'box-shadow:0 0 40px rgba(239,68,68,0.4);">',
+        '<i class="bi bi-person-x-fill" style="font-size:4rem;color:#ef4444;"></i>',
+        '<h3 style="color:#fff;margin:16px 0 8px;">Identity Verification Failed</h3>',
+        '<p id="idBlockMsg" style="color:#fca5a5;margin-bottom:24px;">',
+          'Your face does not match the registered student.',
+          ' Please look directly at the camera.',
+        '</p>',
+        '<button id="idRetryBtn" class="btn btn-danger btn-lg w-100">',
+          '<i class="bi bi-camera-video me-2"></i>Retry Face Verification',
+        '</button>',
+      '</div>'
+    ].join("");
+    document.body.appendChild(idBlockOverlay);
+
+    document.getElementById("idRetryBtn").addEventListener("click", function () {
+      idBlockOverlay.style.display = "none";
+      // Immediately send a fresh frame to re-verify
+      sendFrame();
+    });
+  }
+
+  function showIdentityBlock(msg) {
+    var msgEl = document.getElementById("idBlockMsg");
+    if (msgEl && msg) msgEl.textContent = msg;
+    idBlockOverlay.style.display = "flex";
+    playWarningSound(true);
+  }
+
+  function hideIdentityBlock() {
+    idBlockOverlay.style.display = "none";
+  }
+
+  // ── Warning Sound ───────────────────────────────────────────────────
   function playWarningSound(isDanger) {
     try {
-      var ctx = new (window.AudioContext || window.webkitAudioContext)();
-      var osc = ctx.createOscillator();
+      var ctx  = new (window.AudioContext || window.webkitAudioContext)();
+      var osc  = ctx.createOscillator();
       var gain = ctx.createGain();
       osc.type = isDanger ? "sawtooth" : "sine";
-      osc.frequency.setValueAtTime(isDanger ? 600 : 440, ctx.currentTime);
-      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      osc.frequency.setValueAtTime(isDanger ? 650 : 440, ctx.currentTime);
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
-      osc.stop(ctx.currentTime + (isDanger ? 0.35 : 0.2));
-    } catch (e) {
-      // AudioContext might be restricted prior to gesture
-    }
+      osc.stop(ctx.currentTime + (isDanger ? 0.4 : 0.2));
+    } catch (e) {}
   }
 
-  // ---------- Fast Notification Banner ----------
+  // ── Fast Notification Banner ────────────────────────────────────────
   function showFastNotification(message, severity) {
-    if (!bannerEl) {
-      showAlert(message, severity);
-      return;
-    }
+    if (!bannerEl) { showAlert(message, severity); return; }
     var isDanger = (severity === "danger" || severity === "critical");
     bannerText.textContent = message;
     bannerEl.className = isDanger ? "banner-danger" : "banner-warning";
     if (bannerIcon) {
-      bannerIcon.className = isDanger ? "bi bi-x-circle-fill fs-5" : "bi bi-exclamation-triangle-fill fs-5";
+      bannerIcon.className = isDanger
+        ? "bi bi-x-circle-fill fs-5"
+        : "bi bi-exclamation-triangle-fill fs-5";
     }
     bannerEl.style.display = "block";
     playWarningSound(isDanger);
-
     if (bannerTimeout) clearTimeout(bannerTimeout);
     bannerTimeout = setTimeout(function () {
       bannerEl.style.display = "none";
-    }, 4500);
+    }, isDanger ? 6000 : 4500);
   }
 
   function showAlert(message, severity) {
     if (alertEl) {
       alertEl.textContent = message;
-      alertEl.className = "proctor-alert";
-      if (severity === "warning") alertEl.classList.add("warning");
+      alertEl.className = "proctor-alert" + (severity === "warning" ? " warning" : "");
       alertEl.style.display = "block";
       setTimeout(function () { alertEl.style.display = "none"; }, 3500);
     }
@@ -89,23 +133,20 @@
     }).then(function (r) { return r.json(); });
   }
 
-  // ---------- record a browser-side violation (with anti-duplicate debounce) ----------
+  // ── Browser-event violation recorder ───────────────────────────────
   var lastBrowserEventTime = 0;
   var lastBrowserEventType = "";
-  var eventCooldownMs = 1800;
+  var eventCooldownMs      = 2000;
 
   function recordEvent(type) {
     var now = Date.now();
-    // Prevent double penalties: if an event just occurred within 1.8s, suppress duplicates
+    // Suppress duplicate / closely spaced identical events
     if (now - lastBrowserEventTime < eventCooldownMs) {
-      // Suppress blur/minimize if tab_switch or fullscreen_exit just happened
-      if (type === "browser_minimize" && (lastBrowserEventType === "tab_switch" || lastBrowserEventType === "fullscreen_exit")) {
+      if (type === "browser_minimize" &&
+          (lastBrowserEventType === "tab_switch" || lastBrowserEventType === "fullscreen_exit")) {
         return Promise.resolve();
       }
-      // Suppress identical rapid-fire duplicate events
-      if (type === lastBrowserEventType) {
-        return Promise.resolve();
-      }
+      if (type === lastBrowserEventType) return Promise.resolve();
     }
     lastBrowserEventTime = now;
     lastBrowserEventType = type;
@@ -114,7 +155,8 @@
       .then(function (res) {
         if (!res.ok) return;
         var isDanger = res.cancelled;
-        showFastNotification(res.alert || "Suspicious activity detected.", isDanger ? "danger" : "warning");
+        showFastNotification(res.alert || "Suspicious activity detected.",
+                             isDanger ? "danger" : "warning");
         if (res.cancelled) {
           markWarning(3);
           setTimeout(function () { window.ExamApi.submit(true); }, 1000);
@@ -122,7 +164,7 @@
       });
   }
 
-  // ---------- browser event listeners for Tab / Window ----------
+  // ── Browser event listeners ─────────────────────────────────────────
   document.addEventListener("fullscreenchange", function () {
     if (!document.fullscreenElement) {
       recordEvent("fullscreen_exit");
@@ -140,55 +182,108 @@
   });
 
   window.addEventListener("blur", function () {
-    // Only fire minimize if document is NOT hidden (prevent double event with tab_switch)
-    // and verify window truly lost document focus
     if (!document.hidden && !document.hasFocus()) {
       recordEvent("browser_minimize");
       if (tabBlockOverlay) tabBlockOverlay.style.setProperty("display", "flex", "important");
     }
   });
 
-  // ---------- real-time camera proctoring ----------
+  // ── Camera proctoring ───────────────────────────────────────────────
   function startCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-    navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 }, audio: false })
+    navigator.mediaDevices
+      .getUserMedia({ video: { width: 320, height: 240 }, audio: false })
       .then(function (stream) {
         camStream = stream;
         camEl.srcObject = stream;
         camEl.play();
-        // Send frames every 1.2 seconds for fast real-time feedback
-        var frameInterval = 1200;
+        // Send frame every 1.5 s — fast enough for real-time, not so fast as to spam
         if (camTimer) clearInterval(camTimer);
-        camTimer = setInterval(function () { sendFrame(); }, frameInterval);
+        camTimer = setInterval(sendFrame, 1500);
       })
-      .catch(function () { showFastNotification("Camera unavailable. Monitoring disabled.", "warning"); });
+      .catch(function () {
+        showFastNotification("Camera unavailable. AI monitoring disabled.", "warning");
+      });
   }
+
+  // Track whether the identity block overlay is currently showing
+  var _identityBlockActive = false;
 
   function sendFrame() {
     if (!camEl || !camEl.srcObject) return;
     var canvas = document.createElement("canvas");
-    canvas.width = 320; canvas.height = 240;
+    canvas.width  = 320;
+    canvas.height = 240;
     canvas.getContext("2d").drawImage(camEl, 0, 0, 320, 240);
-    var image = canvas.toDataURL("image/jpeg", 0.7);
+    var image = canvas.toDataURL("image/jpeg", 0.72);
 
-    post("/api/proctor/frame", { attempt_id: attemptId, image: image, identity: faceEnabled })
-      .then(function (res) {
-        if (!res.ok) return;
-        if (res.alerts && res.alerts.length) {
-          var alertMsg = res.alerts[0].message;
-          var alertSev = res.alerts[0].severity === "critical" ? "danger" : "warning";
-          showFastNotification(alertMsg, alertSev);
+    post("/api/proctor/frame", {
+      attempt_id: attemptId,
+      image:      image,
+      identity:   faceEnabled
+    }).then(function (res) {
+      if (!res.ok) return;
+
+      // ── Identity block: show overlay, pause exam ──────────────────
+      if (res.identity_blocked && !_identityBlockActive) {
+        _identityBlockActive = true;
+        showIdentityBlock(
+          "Your face does not match the registered student. " +
+          "Please look directly at the camera for re-verification."
+        );
+      } else if (!res.identity_blocked && _identityBlockActive) {
+        _identityBlockActive = false;
+        hideIdentityBlock();
+        showFastNotification("✓ Identity re-confirmed. Exam resumed.", "warning");
+      }
+
+      // ── Multiple-face critical alert ──────────────────────────────
+      if (res.face_count > 1) {
+        showFastNotification(
+          "🚨 Multiple people detected! Only YOU may be in front of the camera.",
+          "danger"
+        );
+      }
+
+      // ── Standard alerts from server ───────────────────────────────
+      if (res.alerts && res.alerts.length) {
+        res.alerts.forEach(function (a) {
+          // Skip multiple_faces / identity_mismatch — handled above
+          if (a.message && a.message.indexOf("Multiple") === -1 &&
+              a.message.indexOf("Identity") === -1) {
+            var sev = (a.severity === "critical") ? "danger" : "warning";
+            showFastNotification(a.message, sev);
+          }
+        });
+      }
+
+      // ── Object detected (phone/book) ──────────────────────────────
+      if (res.objects_detected && res.objects_detected.length) {
+        var types = res.objects_detected.map(function (o) { return o.type; });
+        if (types.indexOf("phone") !== -1) {
+          showFastNotification(
+            "📱 Mobile phone detected! Remove it immediately.", "danger"
+          );
+        } else if (types.indexOf("book") !== -1) {
+          showFastNotification(
+            "📖 Book/notes detected. Remove all study materials.", "warning"
+          );
         }
-        if (res.cancelled) {
-          markWarning(3);
-          showFastNotification("Exam cancelled. Cheating attempts detected. Your answers have been saved.", "danger");
-          setTimeout(function () { window.ExamApi.submit(true); }, 1200);
-        }
-      })
-      .catch(function () {});
+      }
+
+      // ── Exam cancelled ────────────────────────────────────────────
+      if (res.cancelled) {
+        markWarning(3);
+        showFastNotification(
+          "Exam cancelled due to repeated violations. Your answers have been saved.",
+          "danger"
+        );
+        setTimeout(function () { window.ExamApi.submit(true); }, 1200);
+      }
+    }).catch(function () {});
   }
 
-  // ---------- start ----------
+  // ── Startup ─────────────────────────────────────────────────────────
   function start() {
     startCamera();
     startVoiceDetection();
@@ -199,84 +294,59 @@
   start();
 
   // ============================================================
-  // HUMAN VOICE DETECTION — Web Audio API
-  // Only flags genuine human speech (85–3400 Hz band).
-  // Requires CONSECUTIVE detections before warning fires.
-  // WARNING ONLY — never cancels the exam.
+  // HUMAN VOICE DETECTION — Web Audio API (warning-only)
+  // Detects genuine speech in the 85 – 3400 Hz band.
+  // Requires 4 consecutive positive frames before warning fires.
+  // 12 s cooldown between consecutive warnings.
+  // NEVER cancels the exam.
   // ============================================================
-  var _voiceAudioCtx = null;
-  var _voiceMicStream = null;
-  var _voiceAnalyser = null;
-  var _voiceConsecutive = 0;        // consecutive speech frames
-  var _voiceThreshold = 4;          // frames needed before warning
-  var _voiceCooldownUntil = 0;      // suppress repeat warnings
-  var _voiceCooldownMs = 12000;     // 12 s between warnings
-  var _voiceInterval = null;
+  var _voiceAudioCtx    = null;
+  var _voiceMicStream   = null;
+  var _voiceAnalyser    = null;
+  var _voiceConsecutive = 0;
+  var _voiceThreshold   = 4;          // consecutive frames before warn
+  var _voiceCooldownUntil = 0;
+  var _voiceCooldownMs    = 12000;    // 12 s between warnings
+  var _voiceInterval      = null;
 
   function startVoiceDetection() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-
     navigator.mediaDevices.getUserMedia({ audio: true, video: false })
       .then(function (micStream) {
         _voiceMicStream = micStream;
-
-        _voiceAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        var source = _voiceAudioCtx.createMediaStreamSource(micStream);
-
-        _voiceAnalyser = _voiceAudioCtx.createAnalyser();
-        _voiceAnalyser.fftSize = 2048;          // 1024 frequency bins
+        _voiceAudioCtx  = new (window.AudioContext || window.webkitAudioContext)();
+        var source      = _voiceAudioCtx.createMediaStreamSource(micStream);
+        _voiceAnalyser  = _voiceAudioCtx.createAnalyser();
+        _voiceAnalyser.fftSize = 2048;
         _voiceAnalyser.smoothingTimeConstant = 0.5;
         source.connect(_voiceAnalyser);
-
-        // Poll every 500 ms
         _voiceInterval = setInterval(analyseVoice, 500);
       })
-      .catch(function () {
-        // Mic permission denied or unavailable — silently skip
-      });
+      .catch(function () {});
   }
 
   function analyseVoice() {
     if (!_voiceAnalyser) return;
-
-    var bufLen = _voiceAnalyser.frequencyBinCount;  // = fftSize/2 = 1024
+    var bufLen  = _voiceAnalyser.frequencyBinCount;
     var dataArr = new Uint8Array(bufLen);
     _voiceAnalyser.getByteFrequencyData(dataArr);
 
-    var sampleRate = _voiceAudioCtx.sampleRate;     // typically 44100 Hz
-    var binHz = sampleRate / (_voiceAnalyser.fftSize); // Hz per bin
+    var sampleRate = _voiceAudioCtx.sampleRate;
+    var binHz      = sampleRate / _voiceAnalyser.fftSize;
+    var lo         = Math.floor(85   / binHz);
+    var hi         = Math.ceil (3400 / binHz);
 
-    // Human speech occupies ~85 Hz – 3400 Hz
-    var speechLow  = Math.floor(85   / binHz);
-    var speechHigh = Math.ceil (3400 / binHz);
-
-    // Sum energy inside speech band
     var speechEnergy = 0;
-    for (var i = speechLow; i <= speechHigh && i < bufLen; i++) {
-      speechEnergy += dataArr[i];
-    }
-    var speechBins = speechHigh - speechLow + 1;
-    var avgSpeech = speechEnergy / speechBins;  // 0–255
+    for (var i = lo; i <= hi && i < bufLen; i++) speechEnergy += dataArr[i];
+    var avgSpeech = speechEnergy / (hi - lo + 1);
 
-    // Sum energy outside speech band (background noise baseline)
-    var noiseEnergy = 0;
-    var noiseBins = 0;
+    var noiseEnergy = 0, noiseBins = 0;
     for (var j = 0; j < bufLen; j++) {
-      if (j < speechLow || j > speechHigh) {
-        noiseEnergy += dataArr[j];
-        noiseBins++;
-      }
+      if (j < lo || j > hi) { noiseEnergy += dataArr[j]; noiseBins++; }
     }
     var avgNoise = noiseBins > 0 ? noiseEnergy / noiseBins : 0;
 
-    // Speech detected only if:
-    //  1. Average speech-band energy is above a minimum threshold (not silence)
-    //  2. Speech energy is meaningfully above background noise (SNR check)
-    var minSpeechLevel = 18;    // below this = silence
-    var snrRatio       = 1.8;   // speech must be 1.8x louder than noise
-
-    var isSpeech = (avgSpeech > minSpeechLevel) && (avgSpeech > avgNoise * snrRatio);
-
+    var isSpeech = avgSpeech > 18 && avgSpeech > avgNoise * 1.8;
     if (isSpeech) {
       _voiceConsecutive++;
       if (_voiceConsecutive >= _voiceThreshold) {
@@ -288,18 +358,15 @@
         }
       }
     } else {
-      // Reset streak on silence — avoids counting across separate sound events
       _voiceConsecutive = Math.max(0, _voiceConsecutive - 1);
     }
   }
 
   function onVoiceDetected() {
-    // Show warning banner — NEVER cancel the exam for voice
     showFastNotification(
       "\uD83C\uDFA4 Voice detected! Please stay silent during the exam.",
       "warning"
     );
-    // Report to backend as a warning-only violation
     fetch("/api/proctor/voice_warn", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -61,19 +61,24 @@ class Config:
     os.makedirs(UPLOAD_FOLDER, exist_ok=True)
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
 
-    MAX_WARNINGS = 8           # Increased from 5 to reduce false positives
-    FULL_ATTENTION = True
-    
-    # Separate violation limits - made more lenient
-    MAX_GAZE_VIOLATIONS = 10   # Increased from 5 to reduce false gaze warnings
-    MAX_MINIMIZE_LIMIT = 3     # Increased from 2 to allow more minimize attempts
-    MAX_PHONE_DETECTIONS = 3   # Increased from 2 to reduce false phone detections
-    MAX_TAB_SWITCHES = 3       # Increased from 2 to allow more tab switches
-    
-    # Email configuration for OTP
-    MAIL_SERVER = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
-    MAIL_PORT = int(os.environ.get("MAIL_PORT", 587))
-    MAIL_USE_TLS = os.environ.get("MAIL_USE_TLS", "True").lower() == "true"
-    MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
-    MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
+    # ── Proctoring limits ──────────────────────────────────────────────
+    # Total violations before auto-cancellation (catch-all)
+    MAX_WARNINGS = 8
+
+    # Gaze: how long (seconds) student must continuously look away to fire
+    GAZE_AWAY_SECONDS = 4.0           # used by FaceEngine time-window
+
+    # Type-specific violation limits (independent counters)
+    MAX_GAZE_VIOLATIONS  = 10          # warning-only, never cancels
+    MAX_MINIMIZE_LIMIT   = 2           # tab switch / fullscreen / minimize
+    MAX_PHONE_DETECTIONS = 3           # phone detected N times → cancel
+    MAX_TAB_SWITCHES     = 3           # alias for MAX_MINIMIZE_LIMIT
+
+    # ── Email (OTP) ────────────────────────────────────────────────────
+    MAIL_SERVER         = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
+    MAIL_PORT           = int(os.environ.get("MAIL_PORT", 587))
+    MAIL_USE_TLS        = os.environ.get("MAIL_USE_TLS", "True").lower() == "true"
+    MAIL_USERNAME       = os.environ.get("MAIL_USERNAME", "")
+    MAIL_PASSWORD       = os.environ.get("MAIL_PASSWORD", "")
     MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "")
+    FULL_ATTENTION      = True
