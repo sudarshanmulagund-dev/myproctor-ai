@@ -114,6 +114,7 @@ class Exam(db.Model):
     course = db.Column(db.String(120), nullable=False)
     department = db.Column(db.String(120), nullable=False)
     semester = db.Column(db.String(20), nullable=False)
+    exam_type = db.Column(db.String(50), nullable=True, default="Internal")  # Internal, Semester, CIE, Assignment, Mock
     duration_minutes = db.Column(db.Integer, default=30)
     description = db.Column(db.Text, default="")
     status = db.Column(db.String(20), default="active")   # active / inactive

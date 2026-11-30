@@ -13,9 +13,11 @@
       <tr>
         <th>Title</th>
         <th>Code</th>
+        <th>Type</th>
         <th>Subject</th>
         <th>Course</th>
         <th>Department</th>
+        <th>Sem</th>
         <th>Questions</th>
         <th>Duration</th>
         <th>Status</th>
@@ -27,9 +29,25 @@
       <tr>
         <td>{{ exam.title }}</td>
         <td><span class="badge bg-primary">{{ exam.exam_code }}</span></td>
+        <td>
+          {% set type_colors = {
+            "Semester Exam":        "danger",
+            "Internal Assessment":  "warning",
+            "CIE":                  "info",
+            "Assignment":           "secondary",
+            "Mock Test":            "primary",
+            "Viva / Oral":          "success",
+            "Lab Exam":             "dark",
+            "Other":                "light"
+          } %}
+          <span class="badge bg-{{ type_colors.get(exam.exam_type or '', 'secondary') }} text-dark">
+            {{ exam.exam_type or 'Internal' }}
+          </span>
+        </td>
         <td>{{ exam.subject or '-' }}</td>
         <td>{{ exam.course }}</td>
         <td>{{ exam.department }}</td>
+        <td>{{ exam.semester or '-' }}</td>
         <td>{{ exam.questions|length }}</td>
         <td>{{ exam.duration_minutes }} min</td>
         <td>
@@ -52,7 +70,7 @@
       </tr>
       {% else %}
       <tr>
-        <td colspan="9" class="text-center text-muted">No exams created yet.</td>
+        <td colspan="11" class="text-center text-muted">No exams created yet.</td>
       </tr>
       {% endfor %}
     </tbody>

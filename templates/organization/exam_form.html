@@ -28,6 +28,15 @@
         </select>
       </div>
       <div class="col-md-6">
+        <label class="form-label">Exam Type</label>
+        <select class="form-select" name="exam_type" required>
+          <option value="">Select</option>
+          {% for t in ["Semester Exam", "Internal Assessment", "CIE", "Assignment", "Mock Test", "Viva / Oral", "Lab Exam", "Other"] %}
+          <option value="{{ t }}" {{ "selected" if exam and exam.exam_type==t }}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
         <label class="form-label">Semester</label>
         <select class="form-select" name="semester" required>
           <option value="">Select</option>

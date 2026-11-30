@@ -77,6 +77,7 @@ def exam_add():
                  course=request.form.get("course"),
                  department=request.form.get("department"),
                  semester=request.form.get("semester"),
+                 exam_type=request.form.get("exam_type", "Internal Assessment"),
                  duration_minutes=int(request.form.get("duration_minutes") or 30),
                  description=request.form.get("description", ""),
                  exam_code=exam_code.upper(),
@@ -120,6 +121,7 @@ def exam_edit(exam_id):
         exam.duration_minutes = int(request.form.get("duration_minutes") or 30)
         exam.description = request.form.get("description", "")
         exam.exam_code = exam_code.upper() if exam_code else exam.exam_code
+        exam.exam_type = request.form.get("exam_type", exam.exam_type or "Internal Assessment")
         exam.status = request.form.get("status", "active")
         exam.max_attempts = int(request.form.get("max_attempts") or 3)
         exam.start_date = _parse_dt(request.form.get("start_date"))
