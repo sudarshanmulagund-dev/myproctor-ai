@@ -38,11 +38,9 @@ PROFILE_CASCADE = _cascade_path("haarcascade_profileface.xml")
 
 # ── LBPH verification thresholds ──────────────────────────────────────────
 # Lower confidence = better match in LBPH (confidence IS the distance).
-# Registration uses a tighter threshold (60) so only a very close face saves.
-# Proctoring during exam uses a slightly looser threshold (90) to handle
-# small lighting/angle differences across a long exam.
-VERIFY_THRESHOLD_LOGIN   = 60.0   # face login: strict
-VERIFY_THRESHOLD_PROCTOR = 85.0   # during exam: slightly relaxed
+# Single-sample webcam LBPH routinely yields 50–80 across sessions/lighting.
+VERIFY_THRESHOLD_LOGIN   = 85.0   # face login / pre-exam gate
+VERIFY_THRESHOLD_PROCTOR = 92.0   # during exam: slightly relaxed
 
 
 class FaceEngine:
@@ -220,7 +218,7 @@ class FaceEngine:
     # ------------------------------------------------------------------
     # Face cropping / enrolment helpers
     # ------------------------------------------------------------------
-    def crop_face(self, frame, rect=None, size=(160, 160)):
+    def crop_face(self, frame, rect=None, size=(160, 160), pad_ratio=0.1):
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         if rect is None:
             faces = self.detect_faces(frame)
@@ -228,9 +226,8 @@ class FaceEngine:
                 return None
             rect = max(faces, key=lambda r: r[2] * r[3])
         x, y, w, h = rect
-        # Add a small margin to capture full face
-        pad_x = int(w * 0.1)
-        pad_y = int(h * 0.1)
+        pad_x = int(w * pad_ratio)
+        pad_y = int(h * pad_ratio)
         x1 = max(0, x - pad_x)
         y1 = max(0, y - pad_y)
         x2 = min(frame.shape[1], x + w + pad_x)
@@ -269,6 +266,20 @@ class FaceEngine:
     # LBPH recogniser build + verify
     # ------------------------------------------------------------------
     @staticmethod
+    def _decode_gray_face(b64_face: str):
+        """Decode base64 (raw or data-URL) face image to grayscale ndarray."""
+        if not b64_face:
+            return None
+        if "," in b64_face:
+            b64_face = b64_face.split(",", 1)[1]
+        try:
+            raw = base64.b64decode(b64_face)
+            arr = np.frombuffer(raw, np.uint8)
+            return cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
+        except Exception:
+            return None
+
+    @staticmethod
     def build_recognizer(samples):
         """
         samples: list of (base64_face_image, label_int)
@@ -279,19 +290,12 @@ class FaceEngine:
         )
         images, labels = [], []
         for b64, label in samples:
-            if not b64:
+            img = FaceEngine._decode_gray_face(b64)
+            if img is None:
                 continue
-            try:
-                raw = base64.b64decode(b64)
-                arr = np.frombuffer(raw, np.uint8)
-                img = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
-                if img is None:
-                    continue
-                processed = FaceEngine.preprocess_face_image(img)
-                images.append(processed)
-                labels.append(label)
-            except Exception:
-                continue
+            processed = FaceEngine.preprocess_face_image(img)
+            images.append(processed)
+            labels.append(label)
         if not images:
             raise ValueError("no face samples available for training")
         recognizer.train(images, np.array(labels))
@@ -305,9 +309,7 @@ class FaceEngine:
         LBPH confidence: 0 = perfect match, higher = worse.
         """
         try:
-            raw = base64.b64decode(b64_face)
-            arr = np.frombuffer(raw, np.uint8)
-            img = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
+            img = FaceEngine._decode_gray_face(b64_face)
             if img is None:
                 return -1, 999.0, False
             processed = FaceEngine.preprocess_face_image(img)
@@ -316,6 +318,58 @@ class FaceEngine:
             return int(label), float(confidence), ok
         except Exception:
             return -1, 999.0, False
+
+    def verify_face_frame(
+        self,
+        enrolled_b64: str,
+        frame,
+        threshold: float = VERIFY_THRESHOLD_LOGIN,
+        rect=None,
+    ):
+        """
+        Compare a live camera frame against a single student's enrolled face.
+        Evaluates both padded (10%) and tight (0%) crops so minor Haar-box
+        jitter and legacy tight-crop enrolments do not cause false rejections.
+        Returns (label, best_confidence, ok).
+        """
+        enrolled_img = self._decode_gray_face(enrolled_b64)
+        if enrolled_img is None or frame is None:
+            return -1, 999.0, False
+
+        if rect is None:
+            faces = self.detect_faces(frame)
+            if not faces:
+                return -1, 999.0, False
+            rect = faces[0]  # detect_faces returns largest first
+
+        live_variants = []
+        for pad in (0.1, 0.0):
+            crop = self.crop_face(frame, rect=rect, pad_ratio=pad)
+            if crop is not None:
+                live_variants.append(self.preprocess_face_image(crop))
+        if not live_variants:
+            return -1, 999.0, False
+
+        e_160 = cv2.resize(enrolled_img, (160, 160))
+        m = int(160 * 0.085)
+        e_tight = cv2.resize(e_160[m:160 - m, m:160 - m], (160, 160))
+        enrolled_variants = [
+            self.preprocess_face_image(e_160),
+            self.preprocess_face_image(e_tight),
+        ]
+
+        best_conf = 999.0
+        for ev in enrolled_variants:
+            rec = cv2.face.LBPHFaceRecognizer_create(
+                radius=1, neighbors=8, grid_x=8, grid_y=8
+            )
+            rec.train([ev], np.array([0]))
+            for lv in live_variants:
+                _, conf = rec.predict(lv)
+                if conf < best_conf:
+                    best_conf = float(conf)
+
+        return 0, best_conf, best_conf < threshold
 
     # ------------------------------------------------------------------
     # Object detection (phone / book / notes)

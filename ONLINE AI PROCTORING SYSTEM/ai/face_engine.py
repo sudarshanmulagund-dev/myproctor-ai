@@ -97,7 +97,8 @@ class FaceEngine:
         faces = self.face_cascade.detectMultiScale(
             gray, scaleFactor=1.1, minNeighbors=5, minSize=(65, 65)
         )
-        if len(faces) == 0:
+        if not faces:
+            # Fallback to profile cascade when no frontal faces are found
             profiles = self.profile_cascade.detectMultiScale(
                 gray, scaleFactor=1.1, minNeighbors=6, minSize=(65, 65))
             if len(profiles) > 0:
@@ -320,3 +321,79 @@ class FaceEngine:
         else:
             result["gaze_ok"] = True
         return result
+
+    def _filter_objects(self, raw_objects, frame_shape):
+        """
+        Apply generic sanity checks and a phone‑specific filter.
+        - Remove detections with confidence < 0.2 (likely noise).
+        - Drop objects whose centre lies outside the frame.
+        - Phone‑specific: conf >= 0.35, area >= 5000, 1.2 ≤ h/w ≤ 2.5.
+        - **Additional rule**: a phone must lie within the central 80 % of the horizontal axis
+          (i.e., not merely beside the laptop). This reduces false positives when a phone
+          is placed at the far left or right edge of the webcam view.
+        Returns a list of dicts: {"type": label, "bbox": [x, y, w, h], "conf": conf}
+        """
+        h_frame, w_frame = frame_shape[:2]
+        # Define safe horizontal zone (central 80 % of the width)
+        safe_x_min = int(w_frame * 0.10)  # 10 % left margin
+        safe_x_max = int(w_frame * 0.90)  # 10 % right margin
+        filtered = []
+        for obj in raw_objects:
+            conf = obj.get("conf", 0)
+            if conf < 0.2:
+                continue
+            x, y, w, h = obj["bbox"]
+            # centre must be inside the image
+            cx, cy = x + w / 2, y + h / 2
+            if not (0 <= cx <= w_frame and 0 <= cy <= h_frame):
+                continue
+            label = obj.get("type")
+            if label == "phone":
+                # Enforce central safe zone for phones
+                if not (safe_x_min <= cx <= safe_x_max):
+                    continue
+                area = w * h
+                ar = h / max(w, 1)
+                if not (conf >= 0.35 and area >= 5000 and 1.2 <= ar <= 2.5):
+                    continue
+            filtered.append(obj)
+        print("[DEBUG] filtered objects:", filtered)
+        return filtered
+
+    def _filter_objects(self, raw_objects, frame_shape):
+        """
+        Apply generic sanity checks and a phone‑specific filter.
+        - Remove detections with confidence < 0.2 (likely noise).
+        - Drop objects whose centre lies outside the frame.
+        - Phone‑specific: conf >= 0.35, area >= 5000, 1.2 ≤ h/w ≤ 2.5.
+        - **Additional rule**: a phone must lie within the central 80 % of the horizontal axis
+          (i.e., not merely beside the laptop). This reduces false positives when a phone
+          is placed at the far left or right edge of the webcam view.
+        Returns a list of dicts: {"type": label, "bbox": [x, y, w, h], "conf": conf}
+        """
+        h_frame, w_frame = frame_shape[:2]
+        # Define safe horizontal zone (central 80 % of the width)
+        safe_x_min = int(w_frame * 0.10)  # 10 % left margin
+        safe_x_max = int(w_frame * 0.90)  # 10 % right margin
+        filtered = []
+        for obj in raw_objects:
+            conf = obj.get("conf", 0)
+            if conf < 0.2:
+                continue
+            x, y, w, h = obj["bbox"]
+            # centre must be inside the image
+            cx, cy = x + w / 2, y + h / 2
+            if not (0 <= cx <= w_frame and 0 <= cy <= h_frame):
+                continue
+            label = obj.get("type")
+            if label == "phone":
+                # Enforce central safe zone for phones
+                if not (safe_x_min <= cx <= safe_x_max):
+                    continue
+                area = w * h
+                ar = h / max(w, 1)
+                if not (conf >= 0.35 and area >= 5000 and 1.2 <= ar <= 2.5):
+                    continue
+            filtered.append(obj)
+        print("[DEBUG] filtered objects:", filtered)
+        return filtered

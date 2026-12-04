@@ -104,24 +104,19 @@ def face_verify():
                         "error": "Multiple faces detected! Only the registered student may be present."})
 
     # Gaze check at login
-    analysis    = face_engine.analyze(image, attempt_id=0)
-    head_offset = analysis.get("head_offset", 0)
+    head_offset = face_engine.face_center_offset(frame.shape, faces)
     if head_offset > 52:
         return jsonify({"ok": False,
                         "error": "Please look directly at the camera. Face is off-center."})
 
-    live_face, err = face_engine.best_face_b64(frame)
-    if live_face is None:
-        return jsonify({"ok": False,
-                        "error": "Could not extract face. Please face the camera clearly."})
-
     try:
-        recognizer            = FaceEngine.build_recognizer([(student.face_image, 0)])
-        label, confidence, ok = FaceEngine.verify(
-            recognizer, live_face, threshold=VERIFY_THRESHOLD_LOGIN
+        label, confidence, ok = face_engine.verify_face_frame(
+            student.face_image, frame, threshold=VERIFY_THRESHOLD_LOGIN, rect=faces[0]
         )
     except Exception as exc:
         return jsonify({"ok": False, "error": f"Face recognition error: {exc}"})
+
+    print(f"[Face Verify] Student: {student_id}, Label: {label}, Confidence: {confidence:.2f}, Threshold: {VERIFY_THRESHOLD_LOGIN}, OK: {ok}")
 
     if label != 0 or not ok:
         return jsonify({"ok": False,
@@ -173,15 +168,9 @@ def face_verify_identity():
         return jsonify({"ok": False, "verified": False,
                         "error": "Multiple people detected. Only you may be present."})
 
-    live_face, _ = face_engine.best_face_b64(frame)
-    if not live_face:
-        return jsonify({"ok": False, "verified": False,
-                        "error": "Could not extract face. Adjust lighting and try again."})
-
     try:
-        recognizer            = FaceEngine.build_recognizer([(student.face_image, 0)])
-        label, confidence, ok = FaceEngine.verify(
-            recognizer, live_face, threshold=VERIFY_THRESHOLD_LOGIN
+        label, confidence, ok = face_engine.verify_face_frame(
+            student.face_image, frame, threshold=VERIFY_THRESHOLD_LOGIN, rect=faces[0]
         )
     except Exception as exc:
         return jsonify({"ok": False, "verified": False,
@@ -484,15 +473,12 @@ def proctor_frame():
     face_ok = True
     if student.has_face_data:
         try:
-            from ai.face_engine import FaceEngine as _FE, VERIFY_THRESHOLD_PROCTOR
-            samples    = [(student.face_image, 0)]
-            recognizer = _FE.build_recognizer(samples)
-            live, err  = face_engine.best_face_b64(frame)
-            if live:
-                label, conf, ok = _FE.verify(
-                    recognizer, live, threshold=VERIFY_THRESHOLD_PROCTOR
+            from ai.face_engine import VERIFY_THRESHOLD_PROCTOR
+            if analysis.get("face_count", 0) > 0:
+                label, conf, ok = face_engine.verify_face_frame(
+                    student.face_image, frame, threshold=VERIFY_THRESHOLD_PROCTOR
                 )
-                # Accept only if the best matching face is label 0 (this student)
+                # Accept only if the live face matches this student
                 face_ok = (label == 0 and ok)
             # If no face extracted from live frame, do NOT flag mismatch —
             # face_missing violation handles the "no face" case separately.
